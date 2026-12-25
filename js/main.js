@@ -152,10 +152,11 @@ function handleTap(clientX, clientY) {
     toast("A tree takes root.");
   } else if (tool === "rock") {
     world.placed.push({ id: world.nextId++, x: gx, y: gy, kind: "rock", seed: Math.floor(rand(1, 999)) });
-    const selectedName = world.creatures.find(c => c.id === selectedId)?.name;
+    const selectedCreature = world.creatures.find(c => c.id === selectedId);
+    const selectedIsUnderRock = selectedCreature && Math.hypot(selectedCreature.x - gx, selectedCreature.y - gy) < 0.92;
     const crushed = crushAt(world, gx, gy, particles);
     if (crushed.length) {
-      if (selectedName && crushed.includes(selectedName)) selectedId = null;
+      if (selectedIsUnderRock) selectedId = null;
       toast(`The rock crushed ${crushed.join(" and ")}. The colony is grieving.`);
       refreshPanel(true);
       refreshBadge();
