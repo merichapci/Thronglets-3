@@ -70,6 +70,7 @@ function load() {
           ? `While you were away (${mins} min), ${gained} new Thronglet${gained === 1 ? "" : "s"} hatched!`
           : `Welcome back! The Thronglets kept busy for ${mins} min.`;
         colonyLog(world, `👋 The caretaker returned after ${mins} min.`);
+        lastSavedAt = Date.now();
         for (const c of world.creatures.slice(0, 6)) {
           c.feelings.gratitude = clamp(c.feelings.gratitude + 18, 0, 100);
           c.feelings.joy = clamp(c.feelings.joy + 14, 0, 100);
