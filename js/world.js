@@ -53,8 +53,9 @@ export function makeCreature(id, x, y, baby, generation, tint) {
     facing: Math.random() < 0.5 ? -1 : 1,
     bubble: "", bubbleTimer: 0, blinkTimer: rand(1, 5),
     // --- mind: intelligence, personality, feelings, memory, language ---
-    intelligence: Math.round(rand(55, 98)),
+    intelligence: Math.round(rand(65, 100)),
     curiosity: Math.round(rand(20, 100)),
+    planTimer: rand(0, 2), planCount: 0, experience: 0, lastDecision: "wake up",
     sociability: Math.round(rand(20, 100)),
     kindness: Math.round(rand(30, 100)),
     bravery: Math.round(rand(20, 100)),
@@ -596,6 +597,69 @@ const THOUGHTS = [
   () => "I wonder what the big caretaker thinks of us.",
 ];
 
+/** Autonomous utility-based cognition. This is a local simulation brain, not a cloud LLM:
+ * each creature evaluates needs, relationships, remembered outcomes and personality,
+ * then chooses a goal and adapts its behaviour over time. */
+function planAutonomously(c, w) {
+  const scores = [];
+  const add = (kind, score, target, goal, state) => {
+    if (Number.isFinite(score) && target) scores.push({kind,score,target,goal,state});
+  };
+  const food = w.foods.filter(f => !isRiver(f.x,f.y))
+    .sort((a,b) => Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+  if (food) {
+    const d = Math.hypot(food.x-c.x,food.y-c.y);
+    add("forage", (100-c.hunger)*0.9 + c.intelligence*0.12 - d*5,
+      food, "find food before my energy runs low", "eat");
+  }
+  const peers = w.creatures.filter(o => o.id!==c.id && o.state!=="sleep");
+  const friend = peers.sort((a,b) =>
+    ((c.friends[b.id]||0) - Math.hypot(b.x-c.x,b.y-c.y)*8) -
+    ((c.friends[a.id]||0) - Math.hypot(a.x-c.x,a.y-c.y)*8))[0];
+  if (friend) {
+    const bond = c.friends[friend.id]||0;
+    add("social", (100-c.social)*0.52 + c.sociability*0.28 + bond*0.18 -
+      Math.hypot(friend.x-c.x,friend.y-c.y)*4,
+      {x:friend.x+rand(-0.65,0.65),y:friend.y+rand(-0.65,0.65)},
+      bond>35 ? `spend time with my friend ${friend.name}` : `get to know ${friend.name}`, "social");
+  }
+  const child = w.creatures.filter(o => (o.parents||[]).includes(c.id) && o.age<90)
+    .sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+  if (child) add("care", 48 + c.kindness*0.35,
+    {x:child.x,y:child.y}, `check on my little one, ${child.name}`, "social");
+  if (c.age<90 && c.parents && c.parents.length) {
+    const parent=w.creatures.filter(o=>c.parents.includes(o.id))
+      .sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+    if(parent) add("learn", 62+c.curiosity*0.25,{x:parent.x,y:parent.y},
+      `learn from ${parent.name}`,"social");
+  }
+  const explore={x:rand(2,COLS-2),y:rand(2,ROWS-2)};
+  if(!isRiver(explore.x,explore.y) && explore.x>riverCenter(explore.y)+1.4)
+    add("explore", 18+c.curiosity*0.58+c.intelligence*0.16,
+      explore,"explore somewhere I have never been","wander");
+  const nest=(c.memory?.nests||[]).slice().sort((a,b)=>(b.strength||0)-(a.strength||0))[0];
+  if(nest && c.feelings.love>35)
+    add("home", 12+c.feelings.love*0.38+(nest.strength||0)*12,
+      {x:nest.x,y:nest.y},"visit a place filled with memories","wander");
+  if(c.energy<35) return false; // the core movement loop handles rest
+  if(!scores.length) return false;
+  scores.sort((a,b)=>b.score-a.score);
+  const chosen=scores[0];
+  if(chosen.score<18) return false;
+  goTo(c,chosen.target.x,chosen.target.y,chosen.state,chosen.goal);
+  c.lastDecision=chosen.kind;
+  c.planCount=(c.planCount||0)+1;
+  c.planTimer=rand(4,8)*(120/(70+c.intelligence));
+  if(chosen.kind==="explore") {
+    c.exploreMeaning=Math.random()<0.45?"wonder":Math.random()<0.5?"tree":"river";
+    remember(c,"events",c.x,c.y,"decided to explore");
+  }
+  if(chosen.kind==="care" && Math.random()<0.35) {
+    feel(c,"pride",3); journal(c,`I chose to look after ${child.name}.`);
+  }
+  return true;
+}
+
 function stepMind(w, dt, particles) {
   ensureMind(w);
   for (const c of w.creatures) {
@@ -629,6 +693,21 @@ function stepMind(w, dt, particles) {
       feel(c, "sadness", 45); feel(c, "love", -30);
       c.partnerId = null;
       colonyLog(w, `🕊 ${c.name} is mourning a lost partner.`);
+    }
+
+    // Deliberate planning: intelligent creatures reconsider goals, not just wander randomly.
+    c.planTimer = (c.planTimer || 0) - dt;
+    if (c.planTimer <= 0 && c.state === "idle" && c.energy > 28) {
+      if (!planAutonomously(c, w)) c.planTimer = rand(1.5, 3.5);
+    }
+
+    // Experience slowly shapes personality and decision quality.
+    c.experience = (c.experience || 0) + dt * (c.intelligence / 100);
+    if (c.experience > 180) {
+      c.experience -= 180;
+      if (c.lastDecision === "forage") c.intelligence = clamp(c.intelligence + 0.12, 5, 100);
+      if (c.lastDecision === "explore") c.curiosity = clamp(c.curiosity + 0.16, 5, 100);
+      if (c.lastDecision === "care" || c.lastDecision === "social") c.kindness = clamp(c.kindness + 0.08, 5, 100);
     }
 
     // Inner monologue / dreams.
