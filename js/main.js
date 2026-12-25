@@ -56,8 +56,9 @@ function load() {
       const elapsed = (Date.now() - (data.savedAt || Date.now())) / 1000;
       if (elapsed > 90) {
         const before = world.creatures.length;
-        const steps = Math.floor(Math.min(elapsed, 5400) / 5);
-        for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
+        const awaySeconds = Math.min(elapsed, 21600);
+        const steps = Math.floor(awaySeconds / 10);
+        for (let i = 0; i < steps; i++) stepWorld(world, 10, null);
         const gained = world.creatures.length - before;
         const mins = Math.round(elapsed / 60);
         awayNote = gained > 0
