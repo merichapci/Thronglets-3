@@ -91,7 +91,7 @@ export function seedWorld() {
     eggs.push({ id: id++, x, y, hatchIn: rand(25, 90),
       tint: Math.floor(Math.random() * 6), generation: 2, wobble: rand(0, 6) });
   }
-  const world = { creatures, eggs, foods: [], placed: [], splats: [], settlements: [], deaths: 0, nextId: id,
+  const world = { creatures, eggs, foods: [], placed: [], splats: [], graves: [], removedScenery: [], settlements: [], deaths: 0, nextId: id,
     born: 0, hatched: 0, simTime: 0, language: {}, log: [] };
   for (const c of creatures) {
     c.journal.push(`I am ${c.name}. The clearing is bright and full of friends.`);
@@ -202,7 +202,7 @@ export function stepWorld(w, dt, particles) {
       mark.cleanupLogged = true;
       colonyLog(w, `🧹 The Thronglets gathered around ${mark.name || "their friend"} and began the burial and cleanup.`);
     }
-    if (mark.age >= 32) {
+    if (mark.age >= 12) {
       w.graves.push({ x: mark.x, y: mark.y, id: mark.id, name: mark.name || "A friend", age: 0 });
       w.splats.splice(i, 1);
       // Remove the impact rock nearest this accident site.
@@ -217,6 +217,8 @@ export function stepWorld(w, dt, particles) {
     }
   }
   for (const grave of w.graves) grave.age = (grave.age || 0) + dt;
+  // Graves are respectful memorials, not permanent clutter.
+  w.graves = w.graves.filter(grave => grave.age < 180);
   if (w.graves.length > 60) w.graves.splice(0, w.graves.length - 60);
   stepMind(w, dt, particles);
   updateSettlements(w);
