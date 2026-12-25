@@ -91,7 +91,7 @@ export function seedWorld() {
     eggs.push({ id: id++, x, y, hatchIn: rand(25, 90),
       tint: Math.floor(Math.random() * 6), generation: 2, wobble: rand(0, 6) });
   }
-  const world = { creatures, eggs, foods: [], placed: [], nextId: id,
+  const world = { creatures, eggs, foods: [], placed: [], splats: [], deaths: 0, nextId: id,
     born: 0, hatched: 0, simTime: 0, language: {}, log: [] };
   for (const c of creatures) {
     c.journal.push(`I am ${c.name}. The clearing is bright and full of friends.`);
@@ -190,6 +190,7 @@ function pickTargetRandom(c, w) {
 
 export function stepWorld(w, dt, particles) {
   w.simTime += dt;
+  if (!w.splats) w.splats = [];
   stepMind(w, dt, particles);
   // Wild berries appear near the tree line so Thronglets can forage.
   if (w.foods.length < 14 && Math.random() < dt * 0.14) {
@@ -424,6 +425,66 @@ export function feel(c, name, delta) {
   if (!c.feelings) return;
   c.feelings[name] = clamp((c.feelings[name] || 0) + delta, 0, 100);
 }
+
+/** Rock impact: remove the victim, leave a stylised mark, and give witnesses
+ * persistent memories plus a gradual grief-and-recovery response. */
+export function crushAt(w, x, y, particles) {
+  const victims = w.creatures.filter(c => Math.hypot(c.x - x, c.y - y) < 0.92);
+  if (!victims.length) return [];
+  if (!w.splats) w.splats = [];
+  const names = [];
+  for (const victim of victims) {
+    names.push(victim.name);
+    w.creatures = w.creatures.filter(c => c.id !== victim.id);
+    w.deaths = (w.deaths || 0) + 1;
+    w.splats.push({ x: victim.x, y: victim.y, id: victim.id, age: 0 });
+    if (victim.partnerId) {
+      const partner = w.creatures.find(c => c.id === victim.partnerId);
+      if (partner) partner.partnerId = null;
+    }
+    for (const witness of w.creatures) {
+      const distance = Math.hypot(witness.x - victim.x, witness.y - victim.y);
+      const related = witness.partnerId === victim.id
+        || (witness.parents || []).includes(victim.id)
+        || (victim.parents || []).includes(witness.id)
+        || (witness.friends && (witness.friends[victim.id] || 0) > 25);
+      if (distance > 8.5 && !related) continue;
+      const intensity = related ? 82 : distance < 3 ? 68 : 48;
+      witness.griefTimer = Math.max(witness.griefTimer || 0, related ? 55 : 32);
+      witness.griefName = victim.name;
+      witness.state = "idle";
+      witness.stateTimer = rand(1.5, 3.5);
+      witness.goal = related
+        ? `mourn ${victim.name}; someone I love is gone`
+        : `remember ${victim.name}, who is gone`;
+      witness.thoughtText = related
+        ? `No… ${victim.name} is gone. I miss them.`
+        : `${victim.name} was here. Something terrible happened.`;
+      witness.bubble = "😭";
+      witness.thought = true;
+      witness.bubbleTimer = rand(4, 7);
+      feel(witness, "sadness", intensity);
+      feel(witness, "fear", related ? 35 : 22);
+      feel(witness, "joy", -35);
+      feel(witness, "comfort", -28);
+      journal(witness, related
+        ? `I lost ${victim.name}. I feel heartbroken and I want to stay close to my friends.`
+        : `I saw ${victim.name} die beneath a rock. I feel frightened and sad.`);
+      remember(witness, "events", victim.x, victim.y, `${victim.name} died here; I remember`);
+    }
+    colonyLog(w, `🕊 ${victim.name} was crushed by a rock. The colony mourns.`);
+    if (particles) {
+      for (let i = 0; i < 7; i++) {
+        particles.push({ x: victim.x + rand(-0.32, 0.32),
+          y: victim.y + rand(-0.32, 0.32), vy: rand(-0.55, -0.12),
+          life: rand(0.7, 1.5), glyph: "●", color: "#a91f32" });
+      }
+    }
+  }
+  if (w.splats.length > 40) w.splats.splice(0, w.splats.length - 40);
+  return names;
+}
+
 export function dominantFeeling(c) {
   if (!c.feelings) return "content";
   const f = c.feelings;
@@ -438,7 +499,11 @@ export function dominantFeeling(c) {
 export function ensureMind(w) {
   if (!w.language) w.language = {};
   if (!w.log) w.log = [];
+  if (!w.splats) w.splats = [];
+  if (w.deaths === undefined) w.deaths = 0;
   for (const c of w.creatures) {
+    if (c.griefTimer === undefined) c.griefTimer = 0;
+    if (c.griefName === undefined) c.griefName = "";
     if (c.intelligence === undefined) {
       const fresh = makeCreature(c.id, c.x, c.y, false, c.generation || 1, c.tint);
       for (const k of ["intelligence", "curiosity", "sociability", "kindness",
@@ -666,7 +731,8 @@ function stepMind(w, dt, particles) {
     const f = c.feelings;
     // Feelings drift toward what life is actually like right now.
     f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
-    f.sadness = clamp(f.sadness + ((c.hunger < 22 || f.loneliness > 70) ? dt * 1.6 : -dt * 1.8), 0, 100);
+    if ((c.griefTimer || 0) > 0) c.griefTimer = Math.max(0, c.griefTimer - dt);
+    f.sadness = clamp(f.sadness + (c.griefTimer > 0 ? dt * 0.18 : ((c.hunger < 22 || f.loneliness > 70) ? dt * 1.6 : -dt * 0.32)), 0, 100);
     f.joy = clamp(f.joy + ((c.hunger > 55 && c.social > 45 && c.energy > 40) ? dt * 1.5 : -dt * 1.2), 0, 100);
     f.comfort = clamp(f.comfort + (c.state === "sleep" ? dt * 4 : -dt * 0.5), 0, 100);
     f.fear = clamp(f.fear - dt * (1 + c.bravery / 40), 0, 100);
@@ -722,7 +788,8 @@ function stepMind(w, dt, particles) {
           c.bubble = `💤 ${seed.length > 34 ? seed.slice(0, 34) + "…" : seed}`;
           c.thought = true; c.bubbleTimer = 3;
           if (Math.random() < 0.3) speakDream(c, w);
-        } else if (f.sadness > 62) think(c, "I feel sad. I need a friend.");
+        } else if ((c.griefTimer || 0) > 0) think(c, c.griefName ? `I still miss ${c.griefName}. I wish they were here.` : "I feel sad. I need a friend.");
+        else if (f.sadness > 62) think(c, "I feel sad. I need a friend.");
         else if (f.fear > 58) think(c, "Scary… stay safe, stay safe.");
         else if (f.loneliness > 62) think(c, "Where is everyone? I miss them.");
         else if (c.hunger < 28) think(c, "My tummy is rumbling…");
@@ -730,6 +797,12 @@ function stepMind(w, dt, particles) {
         else think(c, THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)](c));
       }
     }
+
+    if ((c.griefTimer || 0) > 0 && particles && Math.random() < dt * 0.9) {
+      particles.push({ x: c.x + rand(-0.12, 0.12), y: c.y, vy: -0.34,
+        life: 0.9, glyph: "💧", color: "#79c9f4" });
+    }
+    if ((c.griefTimer || 0) <= 0 && c.feelings.sadness < 12) c.griefName = "";
 
     // Empathy, teaching and friendship — throttled per creature.
     c.teachTimer -= dt;
