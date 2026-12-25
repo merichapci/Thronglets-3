@@ -248,7 +248,20 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
     ctx.fillStyle="#ffe27a";ctx.font=`bold ${Math.max(10,9*scale)}px ui-monospace, monospace`;
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("⌂",p.sx,p.sy-8*scale);ctx.restore();
   }
-  // Persistent, stylised red impact marks left by fatal rock accidents.
+  // Quiet little grave mounds remain after the colony has cleaned the site.
+  for (const grave of (w.graves || [])) {
+    const p = project(v, grave.x, grave.y), scale = v.tw / 30;
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath(); ctx.ellipse(p.sx, p.sy + 1.5 * scale, 8 * scale, 3 * scale, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#806b55";
+    ctx.beginPath(); ctx.ellipse(p.sx, p.sy - 1.5 * scale, 7 * scale, 3.8 * scale, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d8c49a";
+    ctx.fillRect(p.sx - 0.8 * scale, p.sy - 8 * scale, 1.6 * scale, 7 * scale);
+    ctx.fillRect(p.sx - 3.5 * scale, p.sy - 6 * scale, 7 * scale, 1.5 * scale);
+    ctx.restore();
+  }
+  // Temporary impact marks disappear when the colony finishes its burial.
   for (const mark of (w.splats || [])) {
     const p = project(v, mark.x, mark.y);
     const scale = v.tw / 30;
