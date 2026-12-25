@@ -235,6 +235,7 @@ function refreshPanel(force) {
       <p><strong>Goal:</strong> ${esc(c.goal || "wander")}
       ${c.dream ? `<br><strong>Last dream:</strong> ${esc(c.dream)}` : ""}</p></div>
     ${(c.griefTimer || 0) > 0 || c.feelings.sadness > 35 ? `<div><h3>Grief</h3><p>${esc(c.griefName ? `Missing ${c.griefName}` : "Feeling sad")} · sadness ${Math.round(c.feelings.sadness)} · slowly healing</p></div>` : ""}
+    ${c.homeSettlement ? `<div><h3>Home</h3><p>Lives in ${esc((world.settlements || []).find(s => s.id === c.homeSettlement)?.name || "a new settlement")}</p></div>` : ""}
     <div><h3>Mind</h3><p>Intelligence <strong>${c.intelligence}</strong> ·
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
@@ -262,7 +263,7 @@ function refreshLog() {
 
 function refreshBadge() {
   $("pop-num").textContent = world.creatures.length;
-  $("pop-num").title = `${world.deaths || 0} lost`;
+  $("pop-num").title = `${world.deaths || 0} lost · ${(world.settlements || []).length} settlements`;
   $("egg-num").textContent = world.eggs.length
     ? `+${world.eggs.length} egg${world.eggs.length === 1 ? "" : "s"}` : "";
   $("pop-badge").setAttribute("aria-label",
