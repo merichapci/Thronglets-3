@@ -226,8 +226,9 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
   // Depth-sorted entities
   const unit = v.tw / 30;
   const ents = [];
-  for (const t of BORDER_TREES) ents.push({ d: t.x + t.y, k: "tree", x: t.x, y: t.y, s: t.s * unit * 1.02, seed: t.seed, dark: t.y < -1.2 || t.x > COLS + 1.2 });
-  for (const r of BORDER_ROCKS) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed });
+  const removed = new Set(w.removedScenery || []);
+  for (const t of BORDER_TREES) if (!removed.has(`tree:${t.seed}`)) ents.push({ d: t.x + t.y, k: "tree", x: t.x, y: t.y, s: t.s * unit * 1.02, seed: t.seed, dark: t.y < -1.2 || t.x > COLS + 1.2, border: true });
+  for (const r of BORDER_ROCKS) if (!removed.has(`rock:${r.seed}`)) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed, border: true });
   for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
   for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
