@@ -96,7 +96,7 @@ function drawCreature(ctx, sx, sy, s, c, time, selected) {
   });
   // Floating feeling indicators.
   const indicator = feeling === "in love" ? ["♥", "#ff5d85"]
-    : feeling === "sad" ? ["💧", "#7ec8f2"]
+    : feeling === "sad" ? ["😭", "#7ec8f2"]
     : feeling === "joyful" ? ["✦", "#ffe27a"]
     : feeling === "scared" ? ["!", "#ff8a5c"] : null;
   if (indicator && Math.sin(time * 1.7 + c.id * 2.3) > 0.35 && c.bubbleTimer <= 0) {
@@ -223,6 +223,28 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
       ctx.stroke();
     }
   }
+  // Persistent, stylised red impact marks left by fatal rock accidents.
+  for (const mark of (w.splats || [])) {
+    const p = project(v, mark.x, mark.y);
+    const scale = v.tw / 30;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.58, 1 - (mark.age || 0) / 7200);
+    ctx.fillStyle = "#a91f32";
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, 8 * scale, 3.6 * scale, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d44750";
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.399 + mark.id * 0.31;
+      const r = (4 + (i % 3) * 2.2) * scale;
+      ctx.beginPath();
+      ctx.arc(p.sx + Math.cos(a) * r, p.sy + Math.sin(a) * r * 0.5,
+        1.3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Depth-sorted entities
   const unit = v.tw / 30;
   const ents = [];
