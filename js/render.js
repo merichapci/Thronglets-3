@@ -240,6 +240,14 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
     else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId); }
   }
+  // Small signs mark communities the Thronglets founded on their own.
+  for(const settlement of (w.settlements||[])) {
+    const p=project(v,settlement.x,settlement.y), scale=Math.max(0.75,v.tw/30);
+    ctx.save();ctx.fillStyle="rgba(28,54,35,0.82)";
+    ctx.beginPath();ctx.arc(p.sx,p.sy-8*scale,7*scale,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#ffe27a";ctx.font=`bold ${Math.max(10,9*scale)}px ui-monospace, monospace`;
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("⌂",p.sx,p.sy-8*scale);ctx.restore();
+  }
   // Persistent, stylised red impact marks left by fatal rock accidents.
   for (const mark of (w.splats || [])) {
     const p = project(v, mark.x, mark.y);
