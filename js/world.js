@@ -438,8 +438,6 @@ export function crushAt(w, x, y, particles) {
     w.creatures = w.creatures.filter(c => c.id !== victim.id);
     w.deaths = (w.deaths || 0) + 1;
     w.splats.push({ x: victim.x, y: victim.y, id: victim.id, age: 0 });
-    if (victim.partnerId) {
-    }
     for (const witness of w.creatures) {
       const distance = Math.hypot(witness.x - victim.x, witness.y - victim.y);
       const related = witness.partnerId === victim.id
