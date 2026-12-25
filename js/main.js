@@ -4,9 +4,9 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js";
-import { drawWorld, project, unproject } from "./render.js";
-import { portraitSVG } from "./sprite.js";
+} from "./world.js?v=4";
+import { drawWorld, project, unproject } from "./render.js?v=4";
+import { portraitSVG } from "./sprite.js?v=4";
 
 const SAVE_KEY = "thronglets-3-world-v1";
 const TOOL_HINTS = {
@@ -83,6 +83,31 @@ function load() {
     dirty = true;
   }
   return awayNote;
+}
+
+function tidyAccidentSites(dt) {
+  if (!world) return;
+  world.splats ||= [];
+  world.graves ||= [];
+  for (let i = world.splats.length - 1; i >= 0; i--) {
+    const mark = world.splats[i];
+    mark.age = (mark.age || 0) + dt;
+    if (mark.age >= 12) {
+      world.graves.push({ x: mark.x, y: mark.y, id: mark.id, name: mark.name || "A friend", age: 0 });
+      world.splats.splice(i, 1);
+      let nearest = -1, nearestDistance = 1.2;
+      for (let j = 0; j < world.placed.length; j++) {
+        if (world.placed[j].kind !== "rock") continue;
+        const d = Math.hypot(world.placed[j].x - mark.x, world.placed[j].y - mark.y);
+        if (d < nearestDistance) { nearest = j; nearestDistance = d; }
+      }
+      if (nearest >= 0) world.placed.splice(nearest, 1);
+      colonyLog(world, `🪦 ${mark.name || "A Thronglet"} was buried and the accident site cleaned.`);
+      dirty = true;
+    }
+  }
+  for (const grave of world.graves) grave.age = (grave.age || 0) + dt;
+  world.graves = world.graves.filter(grave => grave.age < 180);
 }
 
 function catchUpWhileAway() {
@@ -424,6 +449,9 @@ function init() {
     if (!paused && dt > 0) {
       stepWorld(world, dt, particles);
       dirty = true;
+    } else if (paused && dt > 0) {
+      // The colony can be paused, but accident-site cleanup still completes.
+      tidyAccidentSites(dt);
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
