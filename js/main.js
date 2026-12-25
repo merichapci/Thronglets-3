@@ -1,7 +1,7 @@
 // Thronglets — standalone entry point. No server: the whole colony,
 // with every mind, memory and word, persists in localStorage.
 import {
-  COLS, ROWS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
+  COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
 } from "./world.js";
@@ -15,6 +15,7 @@ const TOOL_HINTS = {
   tree: "Tap the grass to plant a tree",
   rock: "Tap the grass to place a rock",
   egg: "Tap the grass to nestle an egg",
+  remove: "Tap a tree or rock to remove it",
 };
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
@@ -29,6 +30,7 @@ let selectedId = null;
 let dirty = false;
 let toastTimer = 0;
 let confirmReset = false;
+let lastSavedAt = Date.now();
 
 function toast(msg) {
   const el = $("toast");
@@ -41,7 +43,9 @@ function toast(msg) {
 function save() {
   if (!world) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ world, savedAt: Date.now() }));
+    const savedAt = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ world, savedAt }));
+    lastSavedAt = savedAt;
     dirty = false;
   } catch (e) { /* storage full/blocked: keep playing */ }
 }
@@ -53,14 +57,15 @@ function load() {
     if (raw) {
       const data = JSON.parse(raw);
       world = ensureMind(data.world);
-      const elapsed = (Date.now() - (data.savedAt || Date.now())) / 1000;
-      if (elapsed > 90) {
+      const elapsed = Math.max(0, (Date.now() - (data.savedAt || Date.now())) / 1000);
+      lastSavedAt = data.savedAt || Date.now();
+      if (elapsed > 2) {
         const before = world.creatures.length;
-        const awaySeconds = Math.min(elapsed, 21600);
-        const steps = Math.floor(awaySeconds / 10);
-        for (let i = 0; i < steps; i++) stepWorld(world, 10, null);
+        const awaySeconds = Math.min(elapsed, 86400);
+        const steps = Math.floor(awaySeconds / 5);
+        for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
         const gained = world.creatures.length - before;
-        const mins = Math.round(elapsed / 60);
+        const mins = Math.round(Math.min(elapsed, 86400) / 60);
         awayNote = gained > 0
           ? `While you were away (${mins} min), ${gained} new Thronglet${gained === 1 ? "" : "s"} hatched!`
           : `Welcome back! The Thronglets kept busy for ${mins} min.`;
@@ -77,6 +82,21 @@ function load() {
     dirty = true;
   }
   return awayNote;
+}
+
+function catchUpWhileAway() {
+  const now = Date.now();
+  const elapsed = Math.max(0, (now - lastSavedAt) / 1000);
+  if (!world || elapsed < 3) return;
+  const simulated = Math.min(elapsed, 86400);
+  const steps = Math.floor(simulated / 5);
+  for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
+  lastSavedAt = now;
+  dirty = true;
+  save();
+  const mins = Math.round(simulated / 60);
+  toast(`Welcome back! Your colony caught up by ${mins} min while you were away.`);
+  refreshBadge();
 }
 
 function resize() {
@@ -132,6 +152,26 @@ function handleTap(clientX, clientY) {
     return;
   }
   const gx = clamp(x, 0.8, COLS - 0.8), gy = clamp(y, 0.8, ROWS - 0.8);
+  if (tool === "remove") {
+    let best = null, bestD = 1.65;
+    for (let i = 0; i < world.placed.length; i++) {
+      const item = world.placed[i], d = Math.hypot(item.x - x, item.y - y);
+      if (d < bestD) { bestD = d; best = { type: "placed", index: i, item }; }
+    }
+    for (const item of [...(BORDER_TREES.map(item => ({...item, kind:"tree"}))), ...(BORDER_ROCKS.map(item => ({...item, kind:"rock"})))]) {
+      const d = Math.hypot(item.x - x, item.y - y);
+      if (d < bestD) { bestD = d; best = { type: "border", item }; }
+    }
+    if (!best) { toast("Tap closer to a tree or rock."); return; }
+    if (best.type === "placed") world.placed.splice(best.index, 1);
+    else {
+      if (!world.removedScenery) world.removedScenery = [];
+      world.removedScenery.push(`${best.item.kind}:${best.item.seed}`);
+    }
+    colonyLog(world, `🪓 The caretaker removed a ${best.item.kind}.`);
+    toast(` ${best.item.kind === "tree" ? "Tree" : "Rock"} removed.`);
+    dirty = true; save(); return;
+  }
   if (isRiver(gx, gy)) { toast("Too splashy there — try the grass."); return; }
   if (tool === "feed") {
     if (hit) {
@@ -365,7 +405,9 @@ function init() {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") save();
+    else if (document.visibilityState === "visible") catchUpWhileAway();
   });
+  window.addEventListener("pageshow", catchUpWhileAway);
   window.addEventListener("pagehide", save);
   setInterval(() => { if (dirty) save(); }, 5000);
 
