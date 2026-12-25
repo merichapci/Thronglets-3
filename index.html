@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thronglets</title>
+<meta name="description" content="A tiny isometric clearing full of golden Thronglets. Feed them, plant trees, nestle eggs and watch them grow.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" aria-label="Thronglets clearing — tap creatures and grass to play"></canvas>
+
+  <div id="toolbar" aria-label="Caretaker tools">
+    <div id="t-badge" aria-hidden="true"><span>T</span></div>
+    <div id="tools">
+      <button type="button" data-tool="inspect" class="tool active" aria-label="Inspect a Thronglet" aria-pressed="true" title="Inspect / pet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15 L21 21" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" data-tool="feed" class="tool" aria-label="Feed berries" aria-pressed="false" title="Feed berries">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5" fill="#e23b4e"/><circle cx="16" cy="16" r="4" fill="#c92a3e"/><path d="M11 9 Q14 4 19 5 Q17 10 11 9Z" fill="#3a9a4c"/></svg>
+      </button>
+      <button type="button" data-tool="tree" class="tool" aria-label="Plant a tree" aria-pressed="false" title="Plant a tree">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10.8" y="14" width="2.6" height="7" fill="#6b4a2b"/><circle cx="12" cy="9" r="6.5" fill="#3a9a4c"/><circle cx="7.5" cy="12" r="4" fill="#2e7d3f"/><circle cx="16.5" cy="12" r="4" fill="#4cb85c"/></svg>
+      </button>
+      <button type="button" data-tool="rock" class="tool" aria-label="Place a rock" aria-pressed="false" title="Place a rock">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 L6 9 L13 5 L20 10 L21 18 Z" fill="#74879a"/><path d="M6 9 L13 5 L14 12 L8 14 Z" fill="#8fa3b5"/></svg>
+      </button>
+      <button type="button" data-tool="egg" class="tool" aria-label="Nestle an egg" aria-pressed="false" title="Nestle an egg">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6.5" ry="8.5" fill="#f4d364" stroke="#bc8418" stroke-width="1.4"/><circle cx="10" cy="11" r="1.4" fill="#af491e"/><circle cx="14.5" cy="15" r="1.2" fill="#af491e"/></svg>
+      </button>
+      <button type="button" id="pause" aria-label="Pause the world" aria-pressed="false" title="Pause">❚❚</button>
+    </div>
+  </div>
+
+  <div id="pop-badge" aria-label="Population">
+    <div id="pop-face" aria-hidden="true"></div>
+    <div id="pop-count"><span id="pop-num">38</span><span id="egg-num"></span></div>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+
+  <div id="bottom-bar">
+    <p id="hint">Tap a Thronglet to meet it</p>
+    <button type="button" id="log-btn">Colony log</button>
+    <button type="button" id="reset">New clearing</button>
+  </div>
+
+  <section id="panel" hidden aria-label="Thronglet details">
+    <div id="panel-head">
+      <div id="panel-id">
+        <div id="portrait"></div>
+        <div>
+          <p id="panel-name"></p>
+          <p id="panel-sub"></p>
+        </div>
+      </div>
+      <button type="button" id="panel-close" aria-label="Close panel">✕</button>
+    </div>
+    <div id="meters"></div>
+    <div id="mind"></div>
+    <form id="teach">
+      <label for="teach-word">Teach a word</label>
+      <input id="teach-word" type="text" maxlength="18" placeholder="e.g. banana" autocomplete="off">
+      <select id="teach-meaning" aria-label="What it means"></select>
+      <button type="submit">Teach</button>
+    </form>
+    <div id="panel-actions">
+      <button type="button" id="pet">♥ Pet</button>
+      <button type="button" id="feed-one">Feed berries</button>
+      <button type="button" id="talk">💬 Talk</button>
+    </div>
+  </section>
+
+  <section id="log-panel" hidden aria-label="Colony log">
+    <div id="log-head">
+      <h2>Colony log</h2>
+      <button type="button" id="log-close" aria-label="Close colony log">✕</button>
+    </div>
+    <div id="language"></div>
+    <ul id="log-list"></ul>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

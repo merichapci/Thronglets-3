@@ -1,0 +1,389 @@
+// Thronglets — standalone entry point. No server: the whole colony,
+// with every mind, memory and word, persists in localStorage.
+import {
+  COLS, ROWS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
+  ensureMind, playerKindness, teachWord, speak, think, colonyLog,
+  dominantFeeling, MEANINGS,
+} from "./world.js";
+import { drawWorld, project, unproject } from "./render.js";
+import { portraitSVG } from "./sprite.js";
+
+const SAVE_KEY = "thronglets-3-world-v1";
+const TOOL_HINTS = {
+  inspect: "Tap a Thronglet to meet it",
+  feed: "Tap the grass to drop berries",
+  tree: "Tap the grass to plant a tree",
+  rock: "Tap the grass to place a rock",
+  egg: "Tap the grass to nestle an egg",
+};
+const $ = (id) => document.getElementById(id);
+const canvas = $("game");
+const ctx = canvas.getContext("2d");
+
+let world = null;
+let particles = [];
+let view = { ox: 0, oy: 0, tw: 30, th: 15, w: 0, h: 0 };
+let tool = "inspect";
+let paused = false;
+let selectedId = null;
+let dirty = false;
+let toastTimer = 0;
+let confirmReset = false;
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 5200);
+}
+
+function save() {
+  if (!world) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ world, savedAt: Date.now() }));
+    dirty = false;
+  } catch (e) { /* storage full/blocked: keep playing */ }
+}
+
+function load() {
+  let awayNote = "";
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      world = ensureMind(data.world);
+      const elapsed = (Date.now() - (data.savedAt || Date.now())) / 1000;
+      if (elapsed > 90) {
+        const before = world.creatures.length;
+        const steps = Math.floor(Math.min(elapsed, 5400) / 5);
+        for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
+        const gained = world.creatures.length - before;
+        const mins = Math.round(elapsed / 60);
+        awayNote = gained > 0
+          ? `While you were away (${mins} min), ${gained} new Thronglet${gained === 1 ? "" : "s"} hatched!`
+          : `Welcome back! The Thronglets kept busy for ${mins} min.`;
+        colonyLog(world, `👋 The caretaker returned after ${mins} min.`);
+        for (const c of world.creatures.slice(0, 6)) {
+          c.feelings.gratitude = clamp(c.feelings.gratitude + 18, 0, 100);
+          c.feelings.joy = clamp(c.feelings.joy + 14, 0, 100);
+        }
+      }
+    }
+  } catch (e) { world = null; }
+  if (!world || !world.creatures || !world.creatures.length) {
+    world = seedWorld();
+    dirty = true;
+  }
+  return awayNote;
+}
+
+function resize() {
+  const wpx = window.innerWidth, hpx = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(wpx * dpr);
+  canvas.height = Math.round(hpx * dpr);
+  canvas.style.width = `${wpx}px`;
+  canvas.style.height = `${hpx}px`;
+  const sum = COLS + ROWS;
+  const portrait = hpx > wpx;
+  const ratio = clamp((hpx / wpx) * 0.42, 0.5, 0.85);
+  const tw = Math.min((hpx * 0.9 * 2) / (sum * ratio),
+    ((wpx * 2) / sum) * (portrait ? 1.85 : 1.06));
+  const th = tw * ratio;
+  view = { w: wpx, h: hpx, tw, th, ox: wpx / 2,
+    oy: hpx / 2 - (sum * th) / 4 + hpx * 0.01 };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function selected() {
+  return world.creatures.find((c) => c.id === selectedId) || null;
+}
+function heart(c, glyph) {
+  particles.push({ x: c.x, y: c.y, vy: -0.65, life: 1.3,
+    glyph: glyph || "♥", color: "#ff7d9c" });
+}
+
+function handleTap(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = clientX - rect.left, sy = clientY - rect.top;
+  const { x, y } = unproject(view, sx, sy);
+  let nearest = null, nd = Infinity;
+  for (const c of world.creatures) {
+    const p = project(view, c.x, c.y);
+    const d = Math.hypot(p.sx - sx, p.sy - view.tw * 0.32 - sy);
+    if (d < nd) { nd = d; nearest = c; }
+  }
+  const hit = nearest && nd < Math.max(26, view.tw * 0.85) ? nearest : null;
+
+  if (tool === "inspect") {
+    if (hit) {
+      selectedId = hit.id;
+      hit.social = clamp(hit.social + 6, 0, 100);
+      playerKindness(world, hit, "came to see them", particles);
+      heart(hit);
+      refreshPanel(true);
+    } else {
+      selectedId = null;
+      refreshPanel(true);
+    }
+    return;
+  }
+  const gx = clamp(x, 0.8, COLS - 0.8), gy = clamp(y, 0.8, ROWS - 0.8);
+  if (isRiver(gx, gy)) { toast("Too splashy there — try the grass."); return; }
+  if (tool === "feed") {
+    if (hit) {
+      hit.hunger = clamp(hit.hunger + 45, 0, 100);
+      playerKindness(world, hit, "fed them berries", particles);
+      heart(hit);
+      toast(`${hit.name} munches happily.`);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        world.foods.push({ id: world.nextId++,
+          x: clamp(gx + rand(-0.7, 0.7), 0.8, COLS - 0.8),
+          y: clamp(gy + rand(-0.7, 0.7), 0.8, ROWS - 0.8) });
+      }
+      toast("Berries dropped — hungry Thronglets incoming.");
+    }
+  } else if (tool === "tree") {
+    world.placed.push({ id: world.nextId++, x: gx, y: gy, kind: "tree", seed: Math.floor(rand(1, 999)) });
+    colonyLog(world, "🌳 The caretaker planted a tree.");
+    toast("A tree takes root.");
+  } else if (tool === "rock") {
+    world.placed.push({ id: world.nextId++, x: gx, y: gy, kind: "rock", seed: Math.floor(rand(1, 999)) });
+    toast("Rock placed. Very climbable.");
+  } else if (tool === "egg") {
+    world.eggs.push({ id: world.nextId++, x: gx, y: gy, hatchIn: rand(30, 50),
+      tint: Math.floor(Math.random() * 6), generation: 1, wobble: rand(0, 6),
+      parents: [], parentNames: [] });
+    colonyLog(world, "🥚 The caretaker nestled an egg in the grass.");
+    toast("An egg nestles into the grass…");
+  }
+  dirty = true;
+  save();
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g,
+  (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+function nameOf(id) {
+  const c = world.creatures.find((o) => o.id === id);
+  return c ? c.name : null;
+}
+function ageLabel(c) {
+  const mins = Math.floor(c.age / 60);
+  return c.age < 90 ? `baby · ${Math.floor(c.age)}s old`
+    : `adult · ${mins} min old`;
+}
+
+function refreshPanel(force) {
+  const c = selected();
+  const panel = $("panel");
+  $("bottom-bar").style.display = c ? "none" : "";
+  if (!c) { panel.hidden = true; return; }
+  panel.hidden = false;
+  if (force || refreshPanel.id !== c.id) {
+    refreshPanel.id = c.id;
+    $("portrait").innerHTML = portraitSVG(c.tint, c.state === "sleep");
+  }
+  $("panel-name").innerHTML =
+    `${esc(c.name)}<small>${ageLabel(c)} · gen ${c.generation}</small>`;
+  $("panel-sub").textContent =
+    `${c.trait} · ${moodOf(c)} · feeling ${dominantFeeling(c)}`;
+  $("meters").innerHTML = [
+    ["Fullness", c.hunger, "#e23b4e"],
+    ["Energy", c.energy, "#f2b63c"],
+    ["Friends", c.social, "#ff7d9c"],
+    ["Joy", c.feelings.joy, "#ffd93c"],
+    ["Love", c.feelings.love, "#ff5d85"],
+    ["Wonder", c.feelings.wonder, "#7ec8f2"],
+  ].map(([label, value, color]) => `
+    <div class="meter"><label>${label}</label>
+      <div class="track"><div class="fill" style="width:${Math.round(value)}%;background:${color}"></div></div>
+      <output>${Math.round(value)}</output></div>`).join("");
+
+  const partner = c.partnerId ? nameOf(c.partnerId) : null;
+  const parents = (c.parentNames && c.parentNames.length)
+    ? c.parentNames.join(" & ") : "the first generation";
+  const kids = (c.children || []).map(nameOf).filter(Boolean);
+  const friends = Object.entries(c.friends || {})
+    .sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([id, v]) => nameOf(Number(id)) ? `${nameOf(Number(id))} (${Math.round(v)})` : null)
+    .filter(Boolean);
+  const words = Object.entries(c.words || {})
+    .map(([m, e]) => `<span class="chip">“${esc(e.word)}” = ${esc(m)}</span>`)
+    .join("") || "<span class='chip'>no words yet</span>";
+  const memories = []
+    .concat((c.memory.food || []).map((m) => `🍓 ${m.note}`))
+    .concat((c.memory.nests || []).map((m) => `🪺 ${m.note}`))
+    .concat((c.memory.danger || []).map((m) => `⚠️ ${m.note}`))
+    .concat((c.memory.player || []).map((m) => `💛 ${m.note}`))
+    .concat((c.memory.events || []).map((m) => `✨ ${m.note}`))
+    .slice(-7);
+  const journal = (c.journal || []).slice(-4);
+  $("mind").innerHTML = `
+    <div><h3>Right now</h3>
+      <p class="thought">💭 ${esc(c.thoughtText || c.goal || "…")}</p>
+      <p><strong>Goal:</strong> ${esc(c.goal || "wander")}
+      ${c.dream ? `<br><strong>Last dream:</strong> ${esc(c.dream)}` : ""}</p></div>
+    <div><h3>Mind</h3><p>Intelligence <strong>${c.intelligence}</strong> ·
+      Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
+      Kindness ${c.kindness} · Bravery ${c.bravery}</p></div>
+    <div><h3>Family & friends</h3><p>Parents: ${esc(parents)}
+      ${partner ? `<br>Partner: 💛 ${esc(partner)}` : ""}
+      ${kids.length ? `<br>Children: ${esc(kids.join(", "))}` : ""}
+      ${friends.length ? `<br>Closest: ${esc(friends.join(", "))}` : ""}</p></div>
+    <div><h3>Words ${esc(c.name)} knows</h3><div class="chips">${words}</div></div>
+    ${memories.length ? `<div><h3>Memories</h3><ul>${memories.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>` : ""}
+    ${journal.length ? `<div><h3>Journal</h3><ul>${journal.map((j) => `<li>${esc(j)}</li>`).join("")}</ul></div>` : ""}`;
+}
+
+function refreshLog() {
+  const lang = Object.entries(world.language || {});
+  $("language").innerHTML = lang.length
+    ? `<strong>Their language so far:</strong> ` + lang
+      .map(([m, e]) => `“${esc(e.word)}” = ${esc(m)}`).join(" · ")
+    : "No shared words yet — they are still inventing language.";
+  $("log-list").innerHTML = (world.log || [])
+    .map((e) => `<li>${esc(e.text)}</li>`).join("")
+    || "<li>The colony story begins…</li>";
+}
+
+function refreshBadge() {
+  $("pop-num").textContent = world.creatures.length;
+  $("egg-num").textContent = world.eggs.length
+    ? `+${world.eggs.length} egg${world.eggs.length === 1 ? "" : "s"}` : "";
+  $("pop-badge").setAttribute("aria-label",
+    `Population ${world.creatures.length}, ${world.eggs.length} eggs`);
+}
+
+function chooseTool(t) {
+  tool = t;
+  document.querySelectorAll("#tools .tool").forEach((b) => {
+    const active = b.dataset.tool === t;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
+  $("hint").textContent = paused ? "Paused — tap ▶ to resume" : TOOL_HINTS[t];
+}
+
+function init() {
+  const awayNote = load();
+  $("pop-face").innerHTML = portraitSVG(0, false);
+  const meaningSel = $("teach-meaning");
+  meaningSel.innerHTML = MEANINGS
+    .map((m) => `<option value="${m}">${m}</option>`).join("");
+  meaningSel.value = "hello";
+  resize();
+  window.addEventListener("resize", resize);
+  canvas.addEventListener("pointerdown", (e) => handleTap(e.clientX, e.clientY));
+  document.querySelectorAll("#tools .tool").forEach((b) =>
+    b.addEventListener("click", () => chooseTool(b.dataset.tool)));
+  $("pause").addEventListener("click", () => {
+    paused = !paused;
+    $("pause").textContent = paused ? "▶" : "❚❚";
+    $("pause").setAttribute("aria-pressed", String(paused));
+    $("pause").setAttribute("aria-label", paused ? "Resume the world" : "Pause the world");
+    chooseTool(tool);
+  });
+  $("panel-close").addEventListener("click", () => {
+    selectedId = null; refreshPanel(true);
+  });
+  $("pet").addEventListener("click", () => {
+    const c = selected(); if (!c) return;
+    c.social = clamp(c.social + 18, 0, 100);
+    playerKindness(world, c, "petted them", particles);
+    heart(c); dirty = true; refreshPanel();
+  });
+  $("feed-one").addEventListener("click", () => {
+    const c = selected(); if (!c) return;
+    c.hunger = clamp(c.hunger + 45, 0, 100);
+    playerKindness(world, c, "fed them berries", particles);
+    heart(c); dirty = true; refreshPanel();
+  });
+  $("talk").addEventListener("click", () => {
+    const c = selected(); if (!c) return;
+    c.social = clamp(c.social + 12, 0, 100);
+    playerKindness(world, c, "talked with them", particles);
+    const known = Object.keys(c.words || {});
+    if (known.length && Math.random() < 0.7) {
+      speak(c, world, known[Math.floor(Math.random() * known.length)], particles);
+    } else {
+      think(c, "The caretaker is talking to me. I feel special.");
+    }
+    heart(c, "♪"); dirty = true; refreshPanel();
+  });
+  $("teach").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const c = selected(); if (!c) return;
+    const word = teachWord(world, c, $("teach-word").value, $("teach-meaning").value);
+    if (word) {
+      toast(`${c.name} learned “${word}” = ${$("teach-meaning").value}!`);
+      $("teach-word").value = "";
+      heart(c, "✦"); dirty = true; save(); refreshPanel();
+    } else toast("Type a word to teach first.");
+  });
+  $("log-btn").addEventListener("click", () => {
+    const panel = $("log-panel");
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) refreshLog();
+  });
+  $("log-close").addEventListener("click", () => { $("log-panel").hidden = true; });
+  $("reset").addEventListener("click", () => {
+    if (!confirmReset) {
+      confirmReset = true;
+      $("reset").textContent = "Sure? New clearing";
+      $("reset").classList.add("confirm");
+      setTimeout(() => {
+        confirmReset = false;
+        $("reset").textContent = "New clearing";
+        $("reset").classList.remove("confirm");
+      }, 3500);
+      return;
+    }
+    world = seedWorld();
+    selectedId = null;
+    confirmReset = false;
+    $("reset").textContent = "New clearing";
+    $("reset").classList.remove("confirm");
+    dirty = true; save(); refreshPanel(true); refreshBadge();
+    toast("A brand-new clearing! 38 Thronglets move in.");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") save();
+  });
+  window.addEventListener("pagehide", save);
+  setInterval(() => { if (dirty) save(); }, 5000);
+
+  refreshBadge();
+  if (awayNote) toast(awayNote);
+
+  let last = performance.now();
+  let uiTimer = 0;
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (!paused && dt > 0) {
+      stepWorld(world, dt, particles);
+      dirty = true;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.y += p.vy * dt;
+      p.life -= dt * 0.8;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    drawWorld(ctx, view, world, particles, now / 1000, selectedId);
+    uiTimer += dt;
+    if (uiTimer > 0.5) {
+      uiTimer = 0;
+      refreshBadge();
+      if (selectedId !== null) refreshPanel();
+      if (!$("log-panel").hidden) refreshLog();
+    }
+  };
+  requestAnimationFrame(frame);
+}
+
+init();

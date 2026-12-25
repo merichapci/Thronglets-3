@@ -1,0 +1,773 @@
+// World model + simulation: autonomous Thronglets that wander, group up,
+// chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
+
+export const COLS = 22;
+export const ROWS = 22;
+export const POP_CAP = Infinity; // no design population cap — generations grow freely
+
+const TRAITS = ["Cheerful", "Curious", "Sleepy", "Brave", "Shy",
+  "Playful", "Gentle", "Dreamy", "Bold", "Cuddly"];
+const NAME_A = ["Mo", "Pi", "Lu", "Ta", "Ki", "Nu", "Be", "Po", "Mi", "To", "La", "Fi", "Su", "No", "Ri", "Wa"];
+const NAME_B = ["mo", "pi", "lu", "ta", "ki", "nu", "be", "po", "mi", "to", "la", "fi", "su", "no", "ri", "wa", "gle", "blet", "puff", "nib"];
+const BUBBLES = ["♪", "♥", "!", "…", "☀", "✿"];
+
+/** Centre x of the zigzag river for a given row y. */
+export function riverCenter(y) {
+  const zig = Math.floor(y / 2.2) % 2 === 0 ? 0.85 : -0.85;
+  return y - 8.6 + zig;
+}
+export function isRiver(x, y) {
+  return Math.abs(x - riverCenter(y)) < 1.05 && y > -0.5 && y < ROWS + 0.5;
+}
+export function hash(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+export function rand(a, b) { return a + Math.random() * (b - a); }
+export function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function makeName() {
+  return NAME_A[Math.floor(Math.random() * NAME_A.length)]
+    + NAME_B[Math.floor(Math.random() * NAME_B.length)];
+}
+export function moodOf(c) {
+  if (c.state === "sleep") return "Sleeping";
+  const avg = (c.hunger + c.energy + c.social) / 3;
+  if (c.hunger < 25) return "Hungry";
+  if (c.energy < 25) return "Sleepy";
+  if (c.social < 25) return "Lonely";
+  if (avg > 78) return "Delighted";
+  if (avg > 58) return "Happy";
+  if (avg > 38) return "Content";
+  return "Grumpy";
+}
+
+export function makeCreature(id, x, y, baby, generation, tint) {
+  return {
+    id, name: makeName(), x, y, tx: x, ty: y,
+    age: baby ? 0 : rand(120, 900),
+    hunger: rand(55, 95), energy: rand(55, 95), social: rand(45, 90),
+    trait: TRAITS[Math.floor(Math.random() * TRAITS.length)],
+    tint: tint !== undefined ? tint : Math.floor(Math.random() * 6),
+    generation, state: "wander", stateTimer: rand(0, 3),
+    eggCooldown: rand(20, 140), bobPhase: rand(0, Math.PI * 2),
+    facing: Math.random() < 0.5 ? -1 : 1,
+    bubble: "", bubbleTimer: 0, blinkTimer: rand(1, 5),
+    // --- mind: intelligence, personality, feelings, memory, language ---
+    intelligence: Math.round(rand(55, 98)),
+    curiosity: Math.round(rand(20, 100)),
+    sociability: Math.round(rand(20, 100)),
+    kindness: Math.round(rand(30, 100)),
+    bravery: Math.round(rand(20, 100)),
+    parents: [], partnerId: null, children: [],
+    friends: {}, // id -> affection -100..100
+    feelings: { joy: rand(40, 80), love: 20, fear: 0, sadness: 0,
+      loneliness: rand(0, 30), wonder: rand(20, 70), pride: 20,
+      jealousy: 0, comfort: rand(40, 80), gratitude: 0 },
+    memory: { food: [], nests: [], danger: [], player: [], events: [] },
+    words: {}, // meaning -> { word, confidence }
+    goal: "wonder at the clearing", thought: "", thoughtTimer: rand(2, 9),
+    planTimer: rand(0, 2), teachTimer: rand(4, 14),
+    journal: [], dream: "", courtship: 0, nest: null,
+    bornAt: 0, taughtByPlayer: [],
+  };
+}
+
+export function seedWorld() {
+  const creatures = [];
+  let id = 1;
+  // About 38 Thronglets, like the counter in the photo.
+  while (creatures.length < 38) {
+    const x = rand(2, COLS - 2.5);
+    const y = rand(2, ROWS - 2.5);
+    if (isRiver(x, y) || x < riverCenter(y) + 1.6 || x - y > 12.5) continue;
+    creatures.push(makeCreature(id++, x, y, false, 1));
+  }
+  const eggs = [];
+  for (let i = 0; i < 4; i++) {
+    const x = rand(4, COLS - 4);
+    const y = rand(4, ROWS - 4);
+    if (isRiver(x, y) || x < riverCenter(y) + 1.6 || x - y > 11) continue;
+    eggs.push({ id: id++, x, y, hatchIn: rand(25, 90),
+      tint: Math.floor(Math.random() * 6), generation: 2, wobble: rand(0, 6) });
+  }
+  const world = { creatures, eggs, foods: [], placed: [], nextId: id,
+    born: 0, hatched: 0, simTime: 0, language: {}, log: [] };
+  for (const c of creatures) {
+    c.journal.push(`I am ${c.name}. The clearing is bright and full of friends.`);
+    // Founders each know a few seed words; the shared language grows from here.
+    for (const m of ["hello", "food", "friend", "love"]) {
+      if (Math.random() < 0.55) learnWord(world, c, m, coinWord(m), 0.7, true);
+    }
+  }
+  colonyLog(world, "🌱 38 Thronglets wake in the clearing. A colony begins.");
+  return world;
+}
+
+// Border trees / rocks framing the clearing. Seeded so the forest is the
+// same on every visit.
+function seededRand(seed) {
+  let s = seed >>> 0;
+  return (a, b) => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return a + (s / 4294967296) * (b - a);
+  };
+}
+
+export const BORDER_TREES = (() => {
+  const r = seededRand(20261225);
+  const out = [];
+  let seed = 1;
+  for (let x = 2.5; x < COLS + 1; x += r(1.7, 2.4)) {
+    out.push({ x, y: r(-1.1, 0.2), s: r(0.95, 1.35), seed: seed++ });
+  }
+  for (let y = 1.5; y < ROWS + 0.5; y += r(1.7, 2.4)) {
+    out.push({ x: COLS + r(-0.2, 1.1), y, s: r(0.95, 1.35), seed: seed++ });
+  }
+  out.push({ x: 13, y: ROWS + 0.4, s: 1.3, seed: seed++ });
+  out.push({ x: 15.4, y: ROWS + 0.9, s: 1.05, seed: seed++ });
+  out.push({ x: 0.4, y: 1.2, s: 1.15, seed: seed++ });
+  out.push({ x: 1.6, y: -0.4, s: 1.25, seed: seed++ });
+  // Second, darker row behind the top/right for forest depth.
+  for (let x = 4; x < COLS + 2; x += r(2.2, 3)) {
+    out.push({ x, y: r(-2.6, -1.6), s: r(1.1, 1.5), seed: seed++ });
+  }
+  for (let y = 3; y < ROWS + 2; y += r(2.2, 3)) {
+    out.push({ x: COLS + r(1.6, 2.6), y, s: r(1.1, 1.5), seed: seed++ });
+  }
+  return out;
+})();
+
+export const BORDER_ROCKS = (() => {
+  const r = seededRand(987654);
+  const out = [];
+  let seed = 100;
+  // Rocky clusters hugging both banks of the river.
+  for (let y = 3.5; y < ROWS; y += r(1.6, 3.2)) {
+    const c = riverCenter(y);
+    out.push({ x: c - r(1.5, 2.3), y: y + r(-0.4, 0.4), s: r(0.7, 1.25), seed: seed++ });
+    if (r(0, 1) < 0.75) {
+      out.push({ x: c + r(1.5, 2.4), y: y + r(-0.4, 0.4), s: r(0.6, 1.1), seed: seed++ });
+    }
+  }
+  out.push({ x: 1.2, y: 6, s: 1.4, seed: seed++ });
+  out.push({ x: 12, y: ROWS - 0.4, s: 1.2, seed: seed++ });
+  out.push({ x: 14.5, y: ROWS + 0.3, s: 0.9, seed: seed++ });
+  out.push({ x: COLS - 1, y: 2.2, s: 0.8, seed: seed++ });
+  return out;
+})();
+
+function pickTargetRandom(c, w) {
+  // Hungry creatures head for food; lonely ones head for a friend.
+  if (c.hunger < 55 && w.foods.length > 0) {
+    let best = null, bd = Infinity;
+    for (const f of w.foods) {
+      const d = (f.x - c.x) ** 2 + (f.y - c.y) ** 2;
+      if (d < bd) { bd = d; best = f; }
+    }
+    if (best) { c.tx = best.x; c.ty = best.y; c.state = "eat"; return; }
+  }
+  if ((c.social < 45 || Math.random() < 0.3) && w.creatures.length > 1) {
+    const others = w.creatures.filter((o) => o.id !== c.id);
+    const friend = others[Math.floor(Math.random() * others.length)];
+    if (friend) {
+      c.tx = clamp(friend.x + rand(-1.1, 1.1), 1, COLS - 1);
+      c.ty = clamp(friend.y + rand(-1.1, 1.1), 1, ROWS - 1);
+      c.state = "social";
+      return;
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = rand(2, COLS - 2);
+    const y = rand(1.5, ROWS - 1.5);
+    if (!isRiver(x, y) && x > riverCenter(y) + 1.3 && x - y < 12.5) {
+      c.tx = x; c.ty = y; c.state = "wander";
+      return;
+    }
+  }
+  c.tx = COLS / 2 + 3; c.ty = ROWS / 2; c.state = "wander";
+}
+
+export function stepWorld(w, dt, particles) {
+  w.simTime += dt;
+  stepMind(w, dt, particles);
+  // Wild berries appear near the tree line so Thronglets can forage.
+  if (w.foods.length < 6 && Math.random() < dt * 0.05) {
+    const x = rand(3, COLS - 3);
+    const y = rand(3, ROWS - 3);
+    if (!isRiver(x, y) && x > riverCenter(y) + 1.4 && x - y < 12) {
+      w.foods.push({ id: w.nextId++, x, y });
+    }
+  }
+
+  for (const c of w.creatures) {
+    c.age += dt;
+    c.hunger = clamp(c.hunger - dt * 0.22, 0, 100);
+    c.social = clamp(c.social - dt * 0.16, 0, 100);
+    c.eggCooldown = Math.max(0, c.eggCooldown - dt);
+    c.blinkTimer -= dt;
+    if (c.blinkTimer < -0.14) c.blinkTimer = rand(1.5, 5);
+    if (c.bubbleTimer > 0) c.bubbleTimer -= dt;
+
+    let neighbours = 0;
+    for (const o of w.creatures) {
+      if (o.id === c.id) continue;
+      if ((o.x - c.x) ** 2 + (o.y - c.y) ** 2 < 2.6) neighbours++;
+    }
+    if (neighbours > 0) {
+      c.social = clamp(c.social + dt * 2.2 * Math.min(neighbours, 3), 0, 100);
+      if (Math.random() < dt * 0.06 && c.bubbleTimer <= 0) {
+        c.bubble = BUBBLES[Math.floor(Math.random() * BUBBLES.length)];
+        c.bubbleTimer = rand(1.4, 2.4);
+        if (particles && Math.random() < 0.5) {
+          particles.push({ x: c.x, y: c.y, vy: -0.55, life: 1.2, glyph: "♥", color: "#ff7d9c" });
+        }
+      }
+    }
+
+    if (c.state === "sleep") {
+      c.energy = clamp(c.energy + dt * 3.2, 0, 100);
+      c.bubble = "z";
+      c.bubbleTimer = Math.max(c.bubbleTimer, 0.3);
+      c.stateTimer -= dt;
+      if (c.stateTimer <= 0 || c.energy >= 98) {
+        c.state = "idle"; c.stateTimer = rand(0.5, 2); c.bubble = "";
+      }
+      continue;
+    }
+    c.energy = clamp(c.energy - dt * 0.17, 0, 100);
+    if (c.energy < 18) { c.state = "sleep"; c.stateTimer = rand(10, 18); continue; }
+
+    const dx = c.tx - c.x, dy = c.ty - c.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.22 && c.state !== "idle") {
+      if (c.state === "eat") {
+        const idx = w.foods.findIndex((f) => Math.hypot(f.x - c.x, f.y - c.y) < 0.6);
+        if (idx >= 0) {
+          w.foods.splice(idx, 1);
+          c.hunger = clamp(c.hunger + 42, 0, 100);
+          c.bubble = "♥"; c.bubbleTimer = 1.6;
+          if (particles) particles.push({ x: c.x, y: c.y, vy: -0.6, life: 1.2, glyph: "♥", color: "#ff7d9c" });
+        }
+      }
+      c.state = "idle";
+      c.stateTimer = rand(0.6, c.trait === "Sleepy" ? 5 : 3.2);
+      continue;
+    }
+    if (c.state === "idle") {
+      c.stateTimer -= dt;
+      if (c.stateTimer <= 0) pickTarget(c, w);
+      continue;
+    }
+
+    const speedBase = c.age < 90 ? 0.42 : 0.58;
+    const traitSpeed = (c.trait === "Playful" || c.trait === "Bold") ? 1.3
+      : (c.trait === "Sleepy" || c.trait === "Dreamy") ? 0.7 : 1;
+    const tired = (c.hunger < 15 || c.energy < 25) ? 0.55 : 1;
+    const step = Math.min(dist, speedBase * traitSpeed * tired * dt);
+    const nx = c.x + (dx / dist) * step;
+    const ny = c.y + (dy / dist) * step;
+    if (isRiver(nx, ny)) {
+      pickTarget(c, w); // Thronglets won't wade the river
+    } else {
+      c.facing = dx - dy >= 0 ? 1 : -1;
+      c.x = clamp(nx, 0.6, COLS - 0.6);
+      c.y = clamp(ny, 0.6, ROWS - 0.6);
+      c.bobPhase += dt * 9;
+    }
+  }
+
+  // Reproduction: two happy, fed adults close together may lay an egg.
+  if (w.creatures.length + w.eggs.length < POP_CAP && Math.random() < dt * 0.1) {
+    const adults = w.creatures.filter((c) => c.age > 90 && c.eggCooldown <= 0
+      && c.hunger > 52 && c.energy > 42 && c.state !== "sleep");
+    outer:
+    for (const a of adults) {
+      for (const b of adults) {
+        if (b.id <= a.id) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 1.35 && (a.partnerId === b.id || a.courtship === b.id || b.courtship === a.id || (a.friends[b.id] || 0) > 26)) {
+          const ex = clamp((a.x + b.x) / 2 + rand(-0.4, 0.4), 1, COLS - 1);
+          const ey = clamp((a.y + b.y) / 2 + rand(-0.4, 0.4), 1, ROWS - 1);
+          if (!isRiver(ex, ey)) {
+            // Courtship has bonded them; the egg rests in their nest.
+            a.partnerId = b.id; b.partnerId = a.id;
+            feel(a, "love", 25); feel(b, "love", 25);
+            feel(a, "joy", 20); feel(b, "joy", 20);
+            remember(a, "nests", ex, ey, `nest with ${b.name}`);
+            remember(b, "nests", ex, ey, `nest with ${a.name}`);
+            journal(a, `${b.name} and I made a nest. My heart feels warm.`);
+            journal(b, `${a.name} and I made a nest. My heart feels warm.`);
+            speak(a, w, "egg", particles);
+            colonyLog(w, `💛 ${a.name} & ${b.name} nested — an egg is coming!`);
+            w.eggs.push({ id: w.nextId++, x: ex, y: ey, hatchIn: rand(38, 68),
+              tint: Math.random() < 0.5 ? a.tint : b.tint,
+              generation: Math.max(a.generation, b.generation) + 1,
+              wobble: rand(0, 6), parents: [a.id, b.id],
+              parentNames: [a.name, b.name] });
+            a.eggCooldown = rand(260, 460);
+            b.eggCooldown = rand(260, 460);
+            a.bubble = "♥"; a.bubbleTimer = 2;
+            b.bubble = "♥"; b.bubbleTimer = 2;
+            if (particles) particles.push({ x: ex, y: ey, vy: -0.6, life: 1.6, glyph: "♥", color: "#ff7d9c" });
+          }
+          break outer;
+        }
+      }
+    }
+  }
+
+  // Eggs wobble, crack, and hatch into babies.
+  for (let i = w.eggs.length - 1; i >= 0; i--) {
+    const egg = w.eggs[i];
+    egg.hatchIn -= dt;
+    egg.wobble += dt * (egg.hatchIn < 6 ? 9 : 2);
+    if (egg.hatchIn <= 0) {
+      w.eggs.splice(i, 1);
+      const baby = makeCreature(w.nextId++, egg.x, egg.y, true, egg.generation, egg.tint);
+      baby.hunger = 80; baby.energy = 85; baby.social = 80;
+      baby.bubble = "!"; baby.bubbleTimer = 2.2;
+      inheritTraits(w, baby, egg);
+      w.creatures.push(baby);
+      w.born += 1; w.hatched += 1;
+      colonyLog(w, `🐣 ${baby.name} hatched! Generation ${baby.generation}.`);
+      for (const o of w.creatures) {
+        if (Math.hypot(o.x - egg.x, o.y - egg.y) < 4 && o.id !== baby.id) {
+          feel(o, "joy", 22); feel(o, "wonder", 14);
+          if (Math.random() < 0.4) speak(o, w, "baby", particles);
+        }
+      }
+      if (particles) {
+        for (let k = 0; k < 5; k++) {
+          particles.push({ x: egg.x + rand(-0.4, 0.4), y: egg.y + rand(-0.4, 0.4),
+            vy: rand(-0.9, -0.4), life: rand(0.8, 1.5), glyph: "✦", color: "#ffe27a" });
+        }
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------ the mind
+   Simulated inner life: self, feelings, memory, language, goals.
+   Everything here persists in localStorage with the rest of the world. */
+
+export const MEANINGS = ["hello", "food", "friend", "love", "baby", "egg",
+  "tree", "river", "danger", "sleep", "play", "sad", "happy", "thank-you",
+  "home", "wonder", "teach", "dream"];
+const SYLLABLES = ["mo", "pi", "lu", "ta", "ki", "nu", "be", "po", "mi", "to",
+  "la", "fi", "su", "ri", "wa", "gle", "pu", "ni", "ze", "xo", "ya", "thru"];
+export function coinWord(meaning) {
+  const n = 1 + Math.floor(Math.random() * 2) + (meaning.length > 5 ? 1 : 0);
+  let word = "";
+  for (let i = 0; i < n; i++) word += SYLLABLES[Math.floor(Math.random() * SYLLABLES.length)];
+  return word;
+}
+export function colonyLog(w, text) {
+  if (!w.log) w.log = [];
+  w.log.unshift({ t: Math.round(w.simTime || 0), text });
+  if (w.log.length > 60) w.log.length = 60;
+}
+export function learnWord(w, c, meaning, word, confidence, silent) {
+  if (!w.language) w.language = {};
+  if (!c.words) c.words = {};
+  const existing = c.words[meaning];
+  if (existing && existing.word === word) {
+    existing.confidence = clamp(existing.confidence + 0.15, 0, 1);
+    return false;
+  }
+  c.words[meaning] = { word, confidence: confidence || 0.6 };
+  const shared = w.language[meaning];
+  if (!shared) {
+    w.language[meaning] = { word, coinedBy: c.name, speakers: 1 };
+    if (!silent) colonyLog(w, `🗣 ${c.name} coined “${word}” — it means ${meaning}.`);
+    return true;
+  }
+  if (shared.word === word) shared.speakers += 1;
+  return false;
+}
+export function speak(c, w, meaning, particles) {
+  let entry = c.words && c.words[meaning];
+  if (!entry) {
+    // Coin a word for something never named before — a discovery.
+    const word = coinWord(meaning);
+    learnWord(w, c, meaning, word, 0.75);
+    entry = c.words[meaning];
+    c.feelings.pride = clamp(c.feelings.pride + 18, 0, 100);
+    c.feelings.wonder = clamp(c.feelings.wonder + 12, 0, 100);
+    journal(c, `I invented a word: “${word}” for ${meaning}!`);
+  }
+  c.bubble = `${entry.word} (${meaning})`;
+  c.thought = false;
+  c.bubbleTimer = rand(2, 3.2);
+  return entry.word;
+}
+export function think(c, text) {
+  c.thoughtText = text;
+  c.bubble = `💭 ${text}`;
+  c.thought = true;
+  c.bubbleTimer = rand(2.4, 3.6);
+}
+export function journal(c, text) {
+  if (!c.journal) c.journal = [];
+  if (c.journal[c.journal.length - 1] === text) return;
+  c.journal.push(text);
+  if (c.journal.length > 14) c.journal.shift();
+}
+export function remember(c, kind, x, y, note) {
+  if (!c.memory) c.memory = { food: [], nests: [], danger: [], player: [], events: [] };
+  const list = c.memory[kind];
+  const near = list.find((m) => Math.hypot(m.x - x, m.y - y) < 1.6);
+  if (near) { near.strength = clamp((near.strength || 0.5) + 0.25, 0, 1); near.note = note || near.note; }
+  else list.push({ x, y, note: note || kind, strength: 0.7 });
+  if (list.length > 8) list.shift();
+}
+export function feel(c, name, delta) {
+  if (!c.feelings) return;
+  c.feelings[name] = clamp((c.feelings[name] || 0) + delta, 0, 100);
+}
+export function dominantFeeling(c) {
+  if (!c.feelings) return "content";
+  const f = c.feelings;
+  const ranked = [["joyful", f.joy], ["in love", f.love], ["frightened", f.fear],
+    ["sad", f.sadness], ["lonely", f.loneliness], ["full of wonder", f.wonder],
+    ["proud", f.pride], ["jealous", f.jealousy], ["comfortable", f.comfort],
+    ["grateful", f.gratitude]];
+  ranked.sort((a, b) => b[1] - a[1]);
+  return ranked[0][1] > 55 ? ranked[0][0] : "content";
+}
+
+export function ensureMind(w) {
+  if (!w.language) w.language = {};
+  if (!w.log) w.log = [];
+  for (const c of w.creatures) {
+    if (c.intelligence === undefined) {
+      const fresh = makeCreature(c.id, c.x, c.y, false, c.generation || 1, c.tint);
+      for (const k of ["intelligence", "curiosity", "sociability", "kindness",
+        "bravery", "parents", "partnerId", "children", "friends", "feelings",
+        "memory", "words", "goal", "thoughtTimer", "planTimer", "teachTimer",
+        "journal", "dream", "courtship", "nest", "taughtByPlayer"]) {
+        if (c[k] === undefined) c[k] = fresh[k];
+      }
+      if (!c.journal.length) c.journal.push(`I am ${c.name}. I remember the clearing.`);
+    }
+  }
+  return w;
+}
+
+function inheritTraits(w, baby, egg) {
+  const parents = (egg.parents || [])
+    .map((id) => w.creatures.find((c) => c.id === id)).filter(Boolean);
+  baby.parents = (egg.parents || []).slice();
+  baby.parentNames = (egg.parentNames || parents.map((p) => p.name)).slice();
+  const mix = (key) => {
+    if (!parents.length) return baby[key];
+    const avg = parents.reduce((s, p) => s + (p[key] || 50), 0) / parents.length;
+    const mutation = Math.random() < 0.12 ? rand(-22, 22) : rand(-7, 7);
+    return Math.round(clamp(avg + mutation, 5, 100));
+  };
+  baby.intelligence = mix("intelligence");
+  baby.curiosity = mix("curiosity");
+  baby.sociability = mix("sociability");
+  baby.kindness = mix("kindness");
+  baby.bravery = mix("bravery");
+  if (parents.length && Math.random() < 0.1) {
+    baby.tint = Math.floor(Math.random() * 6); // tunic mutation
+    colonyLog(w, `✨ ${baby.name} hatched with a brand-new tunic shade!`);
+  }
+  if (parents.length) {
+    baby.trait = Math.random() < 0.6
+      ? parents[Math.floor(Math.random() * parents.length)].trait : baby.trait;
+    for (const p of parents) {
+      if (!p.children.includes(baby.id)) p.children.push(baby.id);
+      p.friends[baby.id] = 90; baby.friends[p.id] = 95;
+      feel(p, "love", 30); feel(p, "pride", 22); feel(p, "joy", 28);
+      journal(p, `Our baby ${baby.name} hatched. I would do anything for them.`);
+      remember(p, "nests", baby.x, baby.y, `${baby.name} hatched here`);
+      // Babies start with a word or two heard through the shell.
+      const known = Object.keys(p.words || {});
+      if (known.length) {
+        const m = known[Math.floor(Math.random() * known.length)];
+        learnWord(w, baby, m, p.words[m].word, 0.45, true);
+      }
+    }
+    baby.journal = [`I am ${baby.name}. ${baby.parentNames.join(" and ")} are my parents. The world is huge and warm.`];
+    baby.goal = "stay close to my parents";
+  }
+}
+
+function goTo(c, x, y, state, goal) {
+  c.tx = clamp(x, 0.8, COLS - 0.8);
+  c.ty = clamp(y, 0.8, ROWS - 0.8);
+  if (isRiver(c.tx, c.ty)) c.tx = riverCenter(c.ty) + 1.6;
+  c.state = state; c.goal = goal;
+}
+
+/** Goal planning: feelings, needs, memory and bonds choose the goal. */
+function pickTarget(c, w) {
+  const byId = (id) => w.creatures.find((o) => o.id === id);
+  // Babies follow and learn from a parent.
+  if (c.age < 90 && c.parents && c.parents.length) {
+    const parent = c.parents.map(byId).filter(Boolean)
+      .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    if (parent && Math.hypot(parent.x - c.x, parent.y - c.y) > 1.1) {
+      goTo(c, parent.x + rand(-0.8, 0.8), parent.y + rand(-0.8, 0.8),
+        "social", `follow ${parent.name} and learn`);
+      return;
+    }
+  }
+  // Fear: hide by the trees, away from remembered danger.
+  if (c.feelings && c.feelings.fear > 55) {
+    goTo(c, COLS - rand(1, 3), clamp(c.y + rand(-3, 3), 1, ROWS - 1),
+      "wander", "hide somewhere safe");
+    return;
+  }
+  // Hunger: use remembered food places first — learning pays off.
+  if (c.hunger < 58) {
+    if (w.foods.length) {
+      const f = w.foods.slice().sort((a, b) =>
+        Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+      remember(c, "food", f.x, f.y, "berries here");
+      goTo(c, f.x, f.y, "eat", "eat berries I remember");
+      return;
+    }
+    const spots = (c.memory && c.memory.food) || [];
+    if (spots.length && Math.random() < c.intelligence / 110) {
+      const s = spots[Math.floor(Math.random() * spots.length)];
+      goTo(c, s.x, s.y, "wander", "check a remembered berry place");
+      return;
+    }
+  }
+  // Love: stay close to a partner; courtship for the unbonded.
+  const partner = c.partnerId ? byId(c.partnerId) : null;
+  if (partner && Math.random() < 0.55) {
+    goTo(c, partner.x + rand(-0.9, 0.9), partner.y + rand(-0.9, 0.9),
+      "social", `be close to ${partner.name}`);
+    return;
+  }
+  if (!partner && c.age > 90 && c.hunger > 55 && c.energy > 45
+      && c.eggCooldown <= 0 && Math.random() < 0.35) {
+    const candidates = w.creatures.filter((o) => o.id !== c.id && o.age > 90
+      && !o.partnerId && o.eggCooldown <= 0);
+    if (candidates.length) {
+      const crush = candidates.sort((a, b) =>
+        ((c.friends[b.id] || 0) - Math.hypot(b.x - c.x, b.y - c.y))
+        - ((c.friends[a.id] || 0) - Math.hypot(a.x - c.x, a.y - c.y)))[0];
+      c.courtship = crush.id;
+      goTo(c, crush.x + rand(-0.8, 0.8), crush.y + rand(-0.8, 0.8),
+        "social", `court ${crush.name} 💛`);
+      if (Math.random() < 0.5) speak(c, w, "love");
+      return;
+    }
+  }
+  // Loneliness / sociability: seek a liked friend.
+  if (c.social < 48 || Math.random() < (c.sociability || 50) / 260) {
+    const friends = w.creatures.filter((o) => o.id !== c.id)
+      .sort((a, b) => (c.friends[b.id] || 0) - (c.friends[a.id] || 0));
+    const friend = friends[Math.floor(Math.random() * Math.min(5, friends.length))];
+    if (friend) {
+      goTo(c, friend.x + rand(-1.1, 1.1), friend.y + rand(-1.1, 1.1),
+        "social", `visit ${friend.name}`);
+      return;
+    }
+  }
+  // Curiosity: explore the riverbank, trees or rocks and discover words.
+  if (Math.random() < (c.curiosity || 50) / 130) {
+    const spots = [
+      { x: riverCenter(c.y) + 1.8, y: c.y, goal: "wonder at the river", meaning: "river" },
+      { x: COLS - 2.2, y: rand(2, ROWS - 2), goal: "explore the tree line", meaning: "tree" },
+      { x: rand(4, COLS - 4), y: rand(2, ROWS - 2), goal: "explore somewhere new", meaning: "wonder" },
+    ];
+    const s = spots[Math.floor(Math.random() * spots.length)];
+    c.exploreMeaning = s.meaning;
+    goTo(c, s.x, s.y, "wander", s.goal);
+    return;
+  }
+  c.goal = "wander and daydream";
+  pickTargetRandom(c, w);
+}
+
+const THOUGHTS = [
+  (c) => `I am ${c.name}. I like being me.`,
+  () => "The grass smells sweet today.",
+  (c) => c.partnerId ? "I hope my love is happy." : "Maybe someone will love me someday.",
+  () => "What is beyond the trees?",
+  (c) => `I know ${Object.keys(c.words || {}).length} words now.`,
+  () => "The river sings if you listen.",
+  (c) => c.age < 90 ? "Growing up is exciting and a little scary."
+    : "I remember when I was small.",
+  () => "I wonder what the big caretaker thinks of us.",
+];
+
+function stepMind(w, dt, particles) {
+  ensureMind(w);
+  for (const c of w.creatures) {
+    const f = c.feelings;
+    // Feelings drift toward what life is actually like right now.
+    f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
+    f.sadness = clamp(f.sadness + ((c.hunger < 22 || f.loneliness > 70) ? dt * 1.6 : -dt * 1.8), 0, 100);
+    f.joy = clamp(f.joy + ((c.hunger > 55 && c.social > 45 && c.energy > 40) ? dt * 1.5 : -dt * 1.2), 0, 100);
+    f.comfort = clamp(f.comfort + (c.state === "sleep" ? dt * 4 : -dt * 0.5), 0, 100);
+    f.fear = clamp(f.fear - dt * (1 + c.bravery / 40), 0, 100);
+    f.gratitude = clamp(f.gratitude - dt * 0.7, 0, 100);
+    f.jealousy = clamp(f.jealousy - dt * 1.4, 0, 100);
+    f.wonder = clamp(f.wonder + (c.curiosity / 100) * dt * 0.8 - dt * 0.6, 0, 100);
+    if (c.partnerId) f.love = clamp(f.love + dt * 0.5, 0, 100);
+
+    // Near the river: a little fear for the timid, wonder for the brave.
+    if (Math.abs(c.x - riverCenter(c.y)) < 1.9) {
+      if (c.bravery < 38) { feel(c, "fear", dt * 7); remember(c, "danger", c.x, c.y, "deep river"); }
+      else feel(c, "wonder", dt * 3);
+    }
+    // Joyful dancing.
+    if (f.joy > 82 && c.state !== "sleep" && Math.random() < dt * 0.25) {
+      c.bobPhase += dt * 22;
+      c.goal = "dance with joy!";
+      if (particles) particles.push({ x: c.x, y: c.y, vy: -0.7, life: 1.1, glyph: "♪", color: "#ffe27a" });
+      if (Math.random() < 0.35) speak(c, w, "happy", particles);
+    }
+    // Grief if a partner or parent is gone from the world.
+    if (c.partnerId && !w.creatures.some((o) => o.id === c.partnerId)) {
+      journal(c, "My love is gone. I miss them every day.");
+      feel(c, "sadness", 45); feel(c, "love", -30);
+      c.partnerId = null;
+      colonyLog(w, `🕊 ${c.name} is mourning a lost partner.`);
+    }
+
+    // Inner monologue / dreams.
+    c.thoughtTimer -= dt;
+    if (c.thoughtTimer <= 0) {
+      c.thoughtTimer = rand(7, 18) * (130 / (60 + c.intelligence));
+      if (c.bubbleTimer <= 0) {
+        if (c.state === "sleep") {
+          const mem = (c.memory.events || []).concat(c.journal || []);
+          const seed = mem.length ? mem[Math.floor(Math.random() * mem.length)] : "flying over the river";
+          c.dream = `Dreaming: ${seed}`;
+          c.bubble = `💤 ${seed.length > 34 ? seed.slice(0, 34) + "…" : seed}`;
+          c.thought = true; c.bubbleTimer = 3;
+          if (Math.random() < 0.3) speakDream(c, w);
+        } else if (f.sadness > 62) think(c, "I feel sad. I need a friend.");
+        else if (f.fear > 58) think(c, "Scary… stay safe, stay safe.");
+        else if (f.loneliness > 62) think(c, "Where is everyone? I miss them.");
+        else if (c.hunger < 28) think(c, "My tummy is rumbling…");
+        else if (f.gratitude > 55) think(c, "The caretaker is kind. Thank you.");
+        else think(c, THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)](c));
+      }
+    }
+
+    // Empathy, teaching and friendship — throttled per creature.
+    c.teachTimer -= dt;
+    if (c.teachTimer <= 0) {
+      c.teachTimer = rand(3, 8);
+      socialMind(w, c, particles);
+    }
+    // Discovery on arrival at an exploration goal.
+    if (c.exploreMeaning && Math.hypot(c.tx - c.x, c.ty - c.y) < 0.5) {
+      const meaning = c.exploreMeaning;
+      c.exploreMeaning = null;
+      if (!c.words[meaning]) {
+        speak(c, w, meaning, particles);
+        journal(c, `I discovered the ${meaning} and named it.`);
+        remember(c, "events", c.x, c.y, `discovered the ${meaning}`);
+        colonyLog(w, `🔎 ${c.name} discovered the ${meaning}!`);
+      } else if (Math.random() < 0.4) speak(c, w, meaning, particles);
+    }
+  }
+}
+function speakDream(c, w) {
+  if (!c.words.dream) learnWord(w, c, "dream", coinWord("dream"), 0.7);
+}
+
+function socialMind(w, c, particles) {
+  const near = w.creatures.filter((o) => o.id !== c.id
+    && Math.hypot(o.x - c.x, o.y - c.y) < 2.1);
+  if (!near.length) return;
+  const other = near[Math.floor(Math.random() * near.length)];
+  // Friendship grows with company; partners and babies grow it fastest.
+  const bond = (other.id === c.partnerId || (c.children || []).includes(other.id)
+    || (c.parents || []).includes(other.id)) ? 4 : 1.6;
+  c.friends[other.id] = clamp((c.friends[other.id] || 0) + bond, -100, 100);
+  other.friends[c.id] = clamp((other.friends[c.id] || 0) + bond, -100, 100);
+  feel(c, "comfort", 5); feel(c, "loneliness", -9);
+
+  // Jealousy: partner spending time with someone else.
+  if (c.partnerId && other.id !== c.partnerId
+      && near.some((o) => o.id === c.partnerId) && Math.random() < 0.25) {
+    feel(c, "jealousy", 16);
+    think(c, `Hmph. ${other.name} is very close to my love…`);
+  }
+
+  // Empathy: comfort the sad/scared, share with the hungry, warn of danger.
+  if (c.kindness > 42) {
+    if (other.feelings.sadness > 55 || other.feelings.fear > 55) {
+      feel(other, "sadness", -20); feel(other, "fear", -20);
+      feel(other, "comfort", 18); feel(c, "pride", 7);
+      other.social = clamp(other.social + 14, 0, 100);
+      speak(c, w, other.feelings.fear > 40 ? "danger" : "friend", particles);
+      journal(other, `${c.name} comforted me when I felt awful.`);
+      if (particles) particles.push({ x: other.x, y: other.y, vy: -0.6, life: 1.3, glyph: "♥", color: "#ff7d9c" });
+      return;
+    }
+    if (other.hunger < 30 && c.hunger > 55) {
+      other.hunger = clamp(other.hunger + 26, 0, 100);
+      c.hunger = clamp(c.hunger - 12, 0, 100);
+      feel(other, "gratitude", 24); feel(other, "joy", 16); feel(c, "pride", 9);
+      speak(c, w, "food", particles);
+      journal(other, `${c.name} shared food with me. I won't forget.`);
+      remember(other, "events", c.x, c.y, `${c.name} shared food`);
+      return;
+    }
+    if (Math.abs(other.x - riverCenter(other.y)) < 1.7 && other.bravery < 40) {
+      speak(c, w, "danger", particles);
+      other.tx = riverCenter(other.y) + 2.6; other.state = "wander";
+      other.goal = "step back from the river";
+      feel(other, "gratitude", 14);
+      return;
+    }
+  }
+
+  // Teaching: share a word the other doesn't know (babies learn fastest).
+  const mine = Object.keys(c.words || {});
+  const unknown = mine.filter((m) => !other.words[m]
+    || other.words[m].confidence < c.words[m].confidence - 0.25);
+  if (unknown.length && Math.random() < 0.35 + c.intelligence / 220) {
+    const meaning = unknown[Math.floor(Math.random() * unknown.length)];
+    const isParent = (other.parents || []).includes(c.id);
+    learnWord(w, other, meaning, c.words[meaning].word,
+      isParent ? 0.85 : 0.55 + c.intelligence / 300);
+    speak(c, w, meaning, particles);
+    feel(c, "pride", 6); feel(other, "wonder", 10);
+    if (other.age < 90) journal(other, `${c.name} taught me “${c.words[meaning].word}” (${meaning}).`);
+    return;
+  }
+  // Ordinary chat in the shared language.
+  if (Math.random() < 0.4) {
+    const meaning = c.feelings.joy > 70 ? "happy"
+      : other.id === c.partnerId ? "love"
+      : c.hunger < 35 ? "food" : "hello";
+    speak(c, w, meaning, particles);
+  }
+}
+
+/** Player interactions remembered with gratitude. */
+export function playerKindness(w, c, kind, particles) {
+  ensureMind(w);
+  feel(c, "gratitude", 30); feel(c, "joy", 20); feel(c, "love", 6);
+  feel(c, "sadness", -18); feel(c, "loneliness", -22);
+  remember(c, "player", c.x, c.y, `the caretaker ${kind}`);
+  journal(c, `The caretaker ${kind}. I feel loved.`);
+  if (Math.random() < 0.75) speak(c, w, "thank-you", particles);
+  else { c.bubble = "♥ thank you"; c.thought = false; c.bubbleTimer = 2.2; }
+}
+export function teachWord(w, c, rawWord, meaning) {
+  ensureMind(w);
+  const word = String(rawWord || "").trim().toLowerCase().replace(/[^a-z'-]/g, "");
+  const m = MEANINGS.includes(meaning) ? meaning : "wonder";
+  if (!word) return null;
+  learnWord(w, c, m, word, 0.95);
+  if (!c.taughtByPlayer) c.taughtByPlayer = [];
+  c.taughtByPlayer.push({ word, meaning: m });
+  feel(c, "wonder", 22); feel(c, "pride", 16); feel(c, "gratitude", 26);
+  journal(c, `The caretaker taught me “${word}” — it means ${m}!`);
+  colonyLog(w, `🎓 The caretaker taught ${c.name} “${word}” (${m}).`);
+  c.bubble = `${word} (${m})!`;
+  c.thought = false; c.bubbleTimer = 3;
+  return word;
+}
