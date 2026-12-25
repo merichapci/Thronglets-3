@@ -263,11 +263,11 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
     ctx.restore();
   }
   // Temporary impact marks disappear when the colony finishes its burial.
-  for (const mark of (w.splats || [])) {
+  for (const mark of (w.splats || []).filter(mark => (mark.age || 0) < 12)) {
     const p = project(v, mark.x, mark.y);
     const scale = v.tw / 30;
     ctx.save();
-    ctx.globalAlpha = Math.max(0.58, 1 - (mark.age || 0) / 7200);
+    ctx.globalAlpha = Math.max(0, 1 - (mark.age || 0) / 12);
     ctx.fillStyle = "#a91f32";
     ctx.beginPath();
     ctx.ellipse(p.sx, p.sy, 8 * scale, 3.6 * scale, -0.25, 0, Math.PI * 2);
