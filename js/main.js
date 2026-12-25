@@ -228,7 +228,9 @@ function refreshPanel(force) {
       ${c.dream ? `<br><strong>Last dream:</strong> ${esc(c.dream)}` : ""}</p></div>
     <div><h3>Mind</h3><p>Intelligence <strong>${c.intelligence}</strong> ·
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
-      Kindness ${c.kindness} · Bravery ${c.bravery}</p></div>
+      Kindness ${c.kindness} · Bravery ${c.bravery}</p>
+      <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
+      ${c.planCount || 0} decisions made</p></div>
     <div><h3>Family & friends</h3><p>Parents: ${esc(parents)}
       ${partner ? `<br>Partner: 💛 ${esc(partner)}` : ""}
       ${kids.length ? `<br>Children: ${esc(kids.join(", "))}` : ""}
