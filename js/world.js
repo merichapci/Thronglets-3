@@ -191,7 +191,33 @@ function pickTargetRandom(c, w) {
 export function stepWorld(w, dt, particles) {
   w.simTime += dt;
   if (!w.splats) w.splats = [];
+  if (!w.graves) w.graves = [];
   if (!w.settlements) w.settlements = [];
+  // The colony's caretakers tidy accident sites: gather the fallen, bury them,
+  // clean the blood and move the dangerous rock away.
+  for (let i = w.splats.length - 1; i >= 0; i--) {
+    const mark = w.splats[i];
+    mark.age = (mark.age || 0) + dt;
+    if (!mark.cleanupLogged && mark.age >= 4) {
+      mark.cleanupLogged = true;
+      colonyLog(w, `🧹 The Thronglets gathered around ${mark.name || "their friend"} and began the burial and cleanup.`);
+    }
+    if (mark.age >= 32) {
+      w.graves.push({ x: mark.x, y: mark.y, id: mark.id, name: mark.name || "A friend", age: 0 });
+      w.splats.splice(i, 1);
+      // Remove the impact rock nearest this accident site.
+      let nearestRock = -1, nearestDistance = 1.2;
+      for (let j = 0; j < w.placed.length; j++) {
+        if (w.placed[j].kind !== "rock") continue;
+        const d = Math.hypot(w.placed[j].x - mark.x, w.placed[j].y - mark.y);
+        if (d < nearestDistance) { nearestDistance = d; nearestRock = j; }
+      }
+      if (nearestRock >= 0) w.placed.splice(nearestRock, 1);
+      colonyLog(w, `🪦 ${mark.name || "A Thronglet"} was laid to rest. The blood was cleaned and the rock removed.`);
+    }
+  }
+  for (const grave of w.graves) grave.age = (grave.age || 0) + dt;
+  if (w.graves.length > 60) w.graves.splice(0, w.graves.length - 60);
   stepMind(w, dt, particles);
   updateSettlements(w);
   // Wild berries appear near the tree line so Thronglets can forage.
@@ -439,7 +465,7 @@ export function crushAt(w, x, y, particles) {
     names.push(victim.name);
     w.creatures = w.creatures.filter(c => c.id !== victim.id);
     w.deaths = (w.deaths || 0) + 1;
-    w.splats.push({ x: victim.x, y: victim.y, id: victim.id, age: 0 });
+    w.splats.push({ x: victim.x, y: victim.y, id: victim.id, name: victim.name, age: 0, cleanupLogged: false });
     for (const witness of w.creatures) {
       const distance = Math.hypot(witness.x - victim.x, witness.y - victim.y);
       const related = witness.partnerId === victim.id
@@ -499,6 +525,7 @@ export function ensureMind(w) {
   if (!w.language) w.language = {};
   if (!w.log) w.log = [];
   if (!w.splats) w.splats = [];
+  if (!w.graves) w.graves = [];
   if (!w.settlements) w.settlements = [];
   if (w.nextSettlementId === undefined) w.nextSettlementId = w.settlements.length + 1;
   if (w.deaths === undefined) w.deaths = 0;
