@@ -439,8 +439,6 @@ export function crushAt(w, x, y, particles) {
     w.deaths = (w.deaths || 0) + 1;
     w.splats.push({ x: victim.x, y: victim.y, id: victim.id, age: 0 });
     if (victim.partnerId) {
-      const partner = w.creatures.find(c => c.id === victim.partnerId);
-      if (partner) partner.partnerId = null;
     }
     for (const witness of w.creatures) {
       const distance = Math.hypot(witness.x - victim.x, witness.y - victim.y);
@@ -449,7 +447,8 @@ export function crushAt(w, x, y, particles) {
         || (victim.parents || []).includes(witness.id)
         || (witness.friends && (witness.friends[victim.id] || 0) > 25);
       if (distance > 8.5 && !related) continue;
-      const intensity = related ? 82 : distance < 3 ? 68 : 48;
+      const intensity = related ? 88 : distance < 3 ? 72 : 62;
+      if (witness.partnerId === victim.id) witness.partnerId = null;
       witness.griefTimer = Math.max(witness.griefTimer || 0, related ? 55 : 32);
       witness.griefName = victim.name;
       witness.state = "idle";
