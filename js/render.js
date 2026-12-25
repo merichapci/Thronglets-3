@@ -223,6 +223,23 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
       ctx.stroke();
     }
   }
+  // Depth-sorted entities
+  const unit = v.tw / 30;
+  const ents = [];
+  for (const t of BORDER_TREES) ents.push({ d: t.x + t.y, k: "tree", x: t.x, y: t.y, s: t.s * unit * 1.02, seed: t.seed, dark: t.y < -1.2 || t.x > COLS + 1.2 });
+  for (const r of BORDER_ROCKS) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed });
+  for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
+  for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
+  for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
+  for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
+  ents.sort((a, b) => a.d - b.d);
+  for (const e of ents) {
+    if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
+    else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
+    else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
+    else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
+    else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId); }
+  }
   // Persistent, stylised red impact marks left by fatal rock accidents.
   for (const mark of (w.splats || [])) {
     const p = project(v, mark.x, mark.y);
@@ -245,23 +262,6 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
     ctx.restore();
   }
 
-  // Depth-sorted entities
-  const unit = v.tw / 30;
-  const ents = [];
-  for (const t of BORDER_TREES) ents.push({ d: t.x + t.y, k: "tree", x: t.x, y: t.y, s: t.s * unit * 1.02, seed: t.seed, dark: t.y < -1.2 || t.x > COLS + 1.2 });
-  for (const r of BORDER_ROCKS) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed });
-  for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
-  for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
-  for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
-  for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
-  ents.sort((a, b) => a.d - b.d);
-  for (const e of ents) {
-    if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
-    else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
-    else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
-    else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
-    else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId); }
-  }
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const p of particles) {
     const s = project(v, p.x, p.y);
