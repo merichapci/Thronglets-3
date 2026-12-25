@@ -191,7 +191,7 @@ export function stepWorld(w, dt, particles) {
   w.simTime += dt;
   stepMind(w, dt, particles);
   // Wild berries appear near the tree line so Thronglets can forage.
-  if (w.foods.length < 6 && Math.random() < dt * 0.05) {
+  if (w.foods.length < 14 && Math.random() < dt * 0.14) {
     const x = rand(3, COLS - 3);
     const y = rand(3, ROWS - 3);
     if (!isRiver(x, y) && x > riverCenter(y) + 1.4 && x - y < 12) {
@@ -201,7 +201,7 @@ export function stepWorld(w, dt, particles) {
 
   for (const c of w.creatures) {
     c.age += dt;
-    c.hunger = clamp(c.hunger - dt * 0.22, 0, 100);
+    c.hunger = clamp(c.hunger - dt * 0.12, 0, 100);
     c.social = clamp(c.social - dt * 0.16, 0, 100);
     c.eggCooldown = Math.max(0, c.eggCooldown - dt);
     c.blinkTimer -= dt;
@@ -277,9 +277,9 @@ export function stepWorld(w, dt, particles) {
   }
 
   // Reproduction: two happy, fed adults close together may lay an egg.
-  if (w.creatures.length + w.eggs.length < POP_CAP && Math.random() < dt * 0.1) {
+  if (w.creatures.length + w.eggs.length < POP_CAP && Math.random() < dt * 0.28) {
     const adults = w.creatures.filter((c) => c.age > 90 && c.eggCooldown <= 0
-      && c.hunger > 52 && c.energy > 42 && c.state !== "sleep");
+      && c.hunger > 38 && c.energy > 30 && c.state !== "sleep");
     outer:
     for (const a of adults) {
       for (const b of adults) {
@@ -303,8 +303,8 @@ export function stepWorld(w, dt, particles) {
               generation: Math.max(a.generation, b.generation) + 1,
               wobble: rand(0, 6), parents: [a.id, b.id],
               parentNames: [a.name, b.name] });
-            a.eggCooldown = rand(260, 460);
-            b.eggCooldown = rand(260, 460);
+            a.eggCooldown = rand(120, 220);
+            b.eggCooldown = rand(120, 220);
             a.bubble = "♥"; a.bubbleTimer = 2;
             b.bubble = "♥"; b.bubbleTimer = 2;
             if (particles) particles.push({ x: ex, y: ey, vy: -0.6, life: 1.6, glyph: "♥", color: "#ff7d9c" });
@@ -542,8 +542,8 @@ function pickTarget(c, w) {
       "social", `be close to ${partner.name}`);
     return;
   }
-  if (!partner && c.age > 90 && c.hunger > 55 && c.energy > 45
-      && c.eggCooldown <= 0 && Math.random() < 0.35) {
+  if (!partner && c.age > 90 && c.hunger > 38 && c.energy > 30
+      && c.eggCooldown <= 0 && Math.random() < 0.55) {
     const candidates = w.creatures.filter((o) => o.id !== c.id && o.age > 90
       && !o.partnerId && o.eggCooldown <= 0);
     if (candidates.length) {
