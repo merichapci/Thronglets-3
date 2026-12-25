@@ -2,7 +2,7 @@
 // with every mind, memory and word, persists in localStorage.
 import {
   COLS, ROWS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
-  ensureMind, playerKindness, teachWord, speak, think, colonyLog,
+  ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
 } from "./world.js";
 import { drawWorld, project, unproject } from "./render.js";
@@ -152,7 +152,13 @@ function handleTap(clientX, clientY) {
     toast("A tree takes root.");
   } else if (tool === "rock") {
     world.placed.push({ id: world.nextId++, x: gx, y: gy, kind: "rock", seed: Math.floor(rand(1, 999)) });
-    toast("Rock placed. Very climbable.");
+    const crushed = crushAt(world, gx, gy, particles);
+    if (crushed.length) {
+      if (crushed.some(name => false)) selectedId = null;
+      toast(`The rock crushed ${crushed.join(" and ")}. The colony is grieving.`);
+      refreshPanel(true);
+      refreshBadge();
+    } else toast("Rock placed. Watch where you put it.");
   } else if (tool === "egg") {
     world.eggs.push({ id: world.nextId++, x: gx, y: gy, hatchIn: rand(30, 50),
       tint: Math.floor(Math.random() * 6), generation: 1, wobble: rand(0, 6),
@@ -226,6 +232,7 @@ function refreshPanel(force) {
       <p class="thought">💭 ${esc(c.thoughtText || c.goal || "…")}</p>
       <p><strong>Goal:</strong> ${esc(c.goal || "wander")}
       ${c.dream ? `<br><strong>Last dream:</strong> ${esc(c.dream)}` : ""}</p></div>
+    ${(c.griefTimer || 0) > 0 || c.feelings.sadness > 35 ? `<div><h3>Grief</h3><p>${esc(c.griefName ? `Missing ${c.griefName}` : "Feeling sad")} · sadness ${Math.round(c.feelings.sadness)} · slowly healing</p></div>` : ""}
     <div><h3>Mind</h3><p>Intelligence <strong>${c.intelligence}</strong> ·
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
@@ -253,10 +260,11 @@ function refreshLog() {
 
 function refreshBadge() {
   $("pop-num").textContent = world.creatures.length;
+  $("pop-num").title = `${world.deaths || 0} lost`;
   $("egg-num").textContent = world.eggs.length
     ? `+${world.eggs.length} egg${world.eggs.length === 1 ? "" : "s"}` : "";
   $("pop-badge").setAttribute("aria-label",
-    `Population ${world.creatures.length}, ${world.eggs.length} eggs`);
+    `Population ${world.creatures.length}, ${world.eggs.length} eggs, ${world.deaths || 0} deaths`);
 }
 
 function chooseTool(t) {
