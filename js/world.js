@@ -91,7 +91,7 @@ export function seedWorld() {
     eggs.push({ id: id++, x, y, hatchIn: rand(25, 90),
       tint: Math.floor(Math.random() * 6), generation: 2, wobble: rand(0, 6) });
   }
-  const world = { creatures, eggs, foods: [], placed: [], splats: [], deaths: 0, nextId: id,
+  const world = { creatures, eggs, foods: [], placed: [], splats: [], settlements: [], deaths: 0, nextId: id,
     born: 0, hatched: 0, simTime: 0, language: {}, log: [] };
   for (const c of creatures) {
     c.journal.push(`I am ${c.name}. The clearing is bright and full of friends.`);
@@ -180,7 +180,7 @@ function pickTargetRandom(c, w) {
   for (let i = 0; i < 12; i++) {
     const x = rand(2, COLS - 2);
     const y = rand(1.5, ROWS - 1.5);
-    if (!isRiver(x, y) && x > riverCenter(y) + 1.3 && x - y < 12.5) {
+    if (!isRiver(x, y) && x > riverCenter(y) + 1.3) {
       c.tx = x; c.ty = y; c.state = "wander";
       return;
     }
@@ -191,12 +191,14 @@ function pickTargetRandom(c, w) {
 export function stepWorld(w, dt, particles) {
   w.simTime += dt;
   if (!w.splats) w.splats = [];
+  if (!w.settlements) w.settlements = [];
   stepMind(w, dt, particles);
+  updateSettlements(w);
   // Wild berries appear near the tree line so Thronglets can forage.
   if (w.foods.length < 14 && Math.random() < dt * 0.14) {
     const x = rand(3, COLS - 3);
     const y = rand(3, ROWS - 3);
-    if (!isRiver(x, y) && x > riverCenter(y) + 1.4 && x - y < 12) {
+    if (!isRiver(x, y) && x > riverCenter(y) + 1.4) {
       w.foods.push({ id: w.nextId++, x, y });
     }
   }
@@ -289,7 +291,7 @@ export function stepWorld(w, dt, particles) {
         if (Math.hypot(a.x - b.x, a.y - b.y) < 1.35 && (a.partnerId === b.id || a.courtship === b.id || b.courtship === a.id || (a.friends[b.id] || 0) > 26)) {
           const ex = clamp((a.x + b.x) / 2 + rand(-0.4, 0.4), 1, COLS - 1);
           const ey = clamp((a.y + b.y) / 2 + rand(-0.4, 0.4), 1, ROWS - 1);
-          if (!isRiver(ex, ey)) {
+          if (!isRiver(ex, ey) && localCrowd(w,ex,ey,4.5)<18) {
             // Courtship has bonded them; the egg rests in their nest.
             a.partnerId = b.id; b.partnerId = a.id;
             feel(a, "love", 25); feel(b, "love", 25);
@@ -497,9 +499,12 @@ export function ensureMind(w) {
   if (!w.language) w.language = {};
   if (!w.log) w.log = [];
   if (!w.splats) w.splats = [];
+  if (!w.settlements) w.settlements = [];
+  if (w.nextSettlementId === undefined) w.nextSettlementId = w.settlements.length + 1;
   if (w.deaths === undefined) w.deaths = 0;
   for (const c of w.creatures) {
     if (c.griefTimer === undefined) c.griefTimer = 0;
+    if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
     if (c.intelligence === undefined) {
       const fresh = makeCreature(c.id, c.x, c.y, false, c.generation || 1, c.tint);
@@ -659,6 +664,47 @@ const THOUGHTS = [
   () => "I wonder what the big caretaker thinks of us.",
 ];
 
+function localCrowd(w, x, y, radius = 4.5) {
+  let count = 0;
+  for (const other of w.creatures) if (Math.hypot(other.x-x,other.y-y)<radius) count++;
+  return count;
+}
+function frontierSite(w, from) {
+  const candidates=[];
+  for(let y=3;y<=ROWS-2;y+=3) for(let x=3;x<=COLS-2;x+=3) {
+    if(isRiver(x,y)||x<=riverCenter(y)+1.35) continue;
+    if((w.settlements||[]).some(s=>Math.hypot(s.x-x,s.y-y)<5.5)) continue;
+    const crowd=localCrowd(w,x,y), distance=Math.hypot(from.x-x,from.y-y);
+    const food=w.foods.filter(f=>Math.hypot(f.x-x,f.y-y)<5).length;
+    candidates.push({x,y,crowd,score:crowd*8-distance*0.16-food*1.5});
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  return candidates.find(site=>site.crowd<9)||null;
+}
+function establishSettlement(w,c) {
+  if(!c.migrationTarget)return;
+  const target=c.migrationTarget;
+  const nearby=(w.settlements||[]).find(s=>Math.hypot(s.x-target.x,s.y-target.y)<4.8);
+  if(nearby){c.homeSettlement=nearby.id;c.migrationTarget=null;return;}
+  const names=["Mossbank","Sunpatch","Berryfield","Riverwatch","Fernhollow","Dewdrop"];
+  const settlement={id:w.nextSettlementId||1,name:names[(w.settlements||[]).length%names.length],
+    x:target.x,y:target.y,founder:c.id,foundedAt:w.simTime||0,population:1};
+  w.nextSettlementId=settlement.id+1;w.settlements.push(settlement);
+  c.homeSettlement=settlement.id;c.migrationTarget=null;
+  c.lastDecision="founded "+settlement.name;
+  c.goal="make a home for our colony in "+settlement.name;
+  c.bubble="⚑";c.bubbleTimer=4;
+  journal(c,"I travelled beyond the crowded clearing and founded "+settlement.name+". There is room for others here.");
+  remember(c,"nests",settlement.x,settlement.y,"new settlement: "+settlement.name);
+  colonyLog(w,"🏡 "+c.name+" founded "+settlement.name+". A new part of the colony begins!");
+}
+function updateSettlements(w) {
+  if(!w.settlements)w.settlements=[];
+  for(const s of w.settlements) s.population=w.creatures.filter(c=>
+    c.homeSettlement===s.id||Math.hypot(c.x-s.x,c.y-s.y)<4.2).length;
+  for(const c of w.creatures) if(c.migrationTarget&&Math.hypot(c.x-c.migrationTarget.x,c.y-c.migrationTarget.y)<1.15) establishSettlement(w,c);
+}
+
 /** Autonomous utility-based cognition. This is a local simulation brain, not a cloud LLM:
  * each creature evaluates needs, relationships, remembered outcomes and personality,
  * then chooses a goal and adapts its behaviour over time. */
@@ -699,6 +745,18 @@ function planAutonomously(c, w) {
   if(!isRiver(explore.x,explore.y) && explore.x>riverCenter(explore.y)+1.4)
     add("explore", 18+c.curiosity*0.58+c.intelligence*0.16,
       explore,"explore somewhere I have never been","wander");
+  const crowd=localCrowd(w,c.x,c.y);
+  const overcrowding=Math.max(0,crowd-9)+Math.max(0,w.creatures.length-58)*0.12;
+  if(overcrowding>0&&!c.migrationTarget) {
+    const site=frontierSite(w,c);
+    if(site) add("migrate",24+overcrowding*2.2+c.curiosity*0.18+c.intelligence*0.12+c.bravery*0.10,
+      site,"find more space and start a new home for everyone","wander");
+  }
+  const openSettlement=(w.settlements||[]).filter(s=>s.population<15&&Math.hypot(s.x-c.x,s.y-c.y)>5)
+    .sort((a,b)=>(a.population-Math.hypot(a.x-c.x,a.y-c.y)*0.7)-(b.population-Math.hypot(b.x-c.x,b.y-c.y)*0.7))[0];
+  if(openSettlement&&crowd>8&&!c.migrationTarget)
+    add("join",22+(crowd-8)*2+c.sociability*0.12,{x:openSettlement.x+rand(-1.1,1.1),y:openSettlement.y+rand(-1.1,1.1)},
+      "join the growing community at "+openSettlement.name,"wander");
   const nest=(c.memory?.nests||[]).slice().sort((a,b)=>(b.strength||0)-(a.strength||0))[0];
   if(nest && c.feelings.love>35)
     add("home", 12+c.feelings.love*0.38+(nest.strength||0)*12,
@@ -712,6 +770,11 @@ function planAutonomously(c, w) {
   c.lastDecision=chosen.kind;
   c.planCount=(c.planCount||0)+1;
   c.planTimer=rand(4,8)*(120/(70+c.intelligence));
+  if(chosen.kind==="migrate") {
+    c.migrationTarget={x:chosen.target.x,y:chosen.target.y};
+    c.bubble="⚑";c.bubbleTimer=2.5;
+    journal(c,"This place is getting crowded. I want to explore and find somewhere new to live.");
+  }
   if(chosen.kind==="explore") {
     c.exploreMeaning=Math.random()<0.45?"wonder":Math.random()<0.5?"tree":"river";
     remember(c,"events",c.x,c.y,"decided to explore");
