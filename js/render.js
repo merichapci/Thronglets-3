@@ -155,6 +155,17 @@ function drawEgg(ctx, sx, sy, s, egg) {
   ctx.restore();
 }
 
+function drawHouse(ctx,sx,sy,s,time,occupied){
+  ctx.save();
+  const bob=Math.sin(time*1.2)*0.35*s;
+  ctx.fillStyle="rgba(0,0,0,0.22)";ctx.beginPath();ctx.ellipse(sx,sy+2*s,17*s,6*s,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#9a6741";ctx.fillRect(sx-12*s,sy-18*s+bob,24*s,18*s);
+  ctx.fillStyle="#c9824d";ctx.beginPath();ctx.moveTo(sx-16*s,sy-17*s+bob);ctx.lineTo(sx,sy-31*s+bob);ctx.lineTo(sx+16*s,sy-17*s+bob);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#5a392c";ctx.fillRect(sx-4*s,sy-11*s+bob,8*s,11*s);
+  ctx.fillStyle="#f7d58a";ctx.fillRect(sx-10*s,sy-13*s+bob,4*s,4*s);ctx.fillRect(sx+6*s,sy-13*s+bob,4*s,4*s);
+  ctx.fillStyle="#ffe8a8";ctx.font=`bold ${Math.max(8,8*s)}px sans-serif`;ctx.textAlign="center";
+  ctx.fillText(occupied?"🏠":"⌂",sx,sy-35*s+bob);ctx.restore();
+}
 function drawFood(ctx, sx, sy, s, id) {
   ctx.fillStyle = "rgba(0,0,0,0.18)";
   ctx.beginPath(); ctx.ellipse(sx, sy + s, 4.5 * s, 1.7 * s, 0, 0, Math.PI * 2); ctx.fill();
@@ -230,6 +241,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
   for (const t of BORDER_TREES) if (!removed.has(`tree:${t.seed}`)) ents.push({ d: t.x + t.y, k: "tree", x: t.x, y: t.y, s: t.s * unit * 1.02, seed: t.seed, dark: t.y < -1.2 || t.x > COLS + 1.2, border: true });
   for (const r of BORDER_ROCKS) if (!removed.has(`rock:${r.seed}`)) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed, border: true });
   for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
+  for (const house of (w.houses||[])) ents.push({d:house.x+house.y,k:"house",o:house});
   for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
   for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
@@ -237,8 +249,10 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
   for (const e of ents) {
     if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
     else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
+    else if (e.k === "house") { const p=project(v,e.o.x,e.o.y); drawHouse(ctx,p.sx,p.sy,unit*1.15,time,(w.creatures||[]).some(c=>c.insideHouseId===e.o.id)); }
     else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
+    else if(e.o.insideHouseId) { /* hidden while indoors */ }
     else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId); }
   }
   // Small signs mark communities the Thronglets founded on their own.
