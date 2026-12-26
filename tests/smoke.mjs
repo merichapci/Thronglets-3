@@ -167,6 +167,20 @@ technologyCycle(techWorld,1);
 assert.ok(techState.effects.cleanupSpeed>0,"robot technology improves world cleanup");
 const techSave=JSON.parse(JSON.stringify(techWorld));ensureMind(techSave);
 assert.ok(ensureTechnologyWorld(techSave).installed.includes("seed-farm"),"installed technology survives save migration");
+techWorld.inventions.library.push({id:"field-robot",name:"Autonomous field worker",field:"robotics",era:5,benefit:"specialised gathering"});
+technologyCycle(techWorld,1);
+assert.ok(techState.robots.some(r=>r.role==="gatherer"),"robotics invention assembles a specialist field worker");
+const robot=techState.robots.find(r=>r.role==="gatherer");
+const robotX=robot.x;
+technologyCycle(techWorld,2);
+assert.ok(Number.isFinite(robot.x)&&Number.isFinite(robot.y),"robot workers maintain valid world coordinates");
+assert.ok(robot.x!==robotX||robot.task==="collecting"||robot.task==="patrolling","robot workers receive autonomous simulated tasks");
+techWorld.inventions.library.push({id:"research-drone",name:"Research assistant drone",field:"robotics",era:6,benefit:"automated research"});
+technologyCycle(techWorld,1);
+assert.ok(techState.robots.some(r=>r.role==="researcher"),"advanced robotics unlocks specialist research workers");
+const robotSave=JSON.parse(JSON.stringify(techWorld));
+assert.ok(ensureTechnologyWorld(robotSave).robots.length>=2,"robot workforce persists across saves");
+
 
 
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
