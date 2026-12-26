@@ -4,9 +4,9 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=30";
-import { LESSONS } from "./science.js?v=7";
-import { drawWorld, project, unproject } from "./render.js?v=12";
+} from "./world.js?v=31";
+import { LESSONS } from "./science.js?v=8";
+import { drawWorld, project, unproject } from "./render.js?v=13";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
@@ -380,6 +380,9 @@ function refreshLog() {
   const science = world.science || {library:{},discoveries:[],researchCount:0,sharedLessons:0};
   const techLessons = LESSONS.filter(l => ["computer science","programming","web engineering","software engineering","computer systems","computer hardware","networks","cybersecurity","robotics","engineering","artificial intelligence","machine learning","AI safety","AI organisations","AI research","computing infrastructure","technology ethics","technology futures"].includes(l.topic));
   $("language").innerHTML += `<p><strong>Computing & AI academy:</strong> ${techLessons.length} lessons · ${Object.values(science.library || {}).filter(item => techLessons.some(l => l.id === item.id)).length} studied by the colony</p>`;
+  const spaceTopics = new Set(["astronomy","cosmology","astrophysics","planetary science","small bodies","astrobiology","physics","heliophysics"]);
+  const spaceLessons = LESSONS.filter(l => spaceTopics.has(l.topic));
+  $("language").innerHTML += `<p><strong>Space, planets & physics academy:</strong> ${spaceLessons.length} lessons · ${Object.values(science.library || {}).filter(item => spaceLessons.some(l => l.id === item.id)).length} studied by the colony</p>`;
   $("language").innerHTML += `<p><strong>Independent discovery:</strong> ${science.discoveryCount || 0} · open questions: ${(science.openQuestions || []).length} · investigations: ${(science.experiments || []).length}</p><p><strong>Knowledge shared:</strong> ${science.teachingCount || 0} teaching exchanges · connected concepts: ${Object.keys(science.knowledgeGraph || {}).length}</p>`;
   $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Religious literacy:</strong> ${Object.values(science.library || {}).filter(item=>item.topic === "religion and worldviews").length} topics explored across history, sacred texts, traditions, practices and source evaluation</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
   $("log-list").innerHTML = (world.log || [])
