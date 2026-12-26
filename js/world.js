@@ -602,7 +602,8 @@ export function ensureMind(w) {
 
 function cultureFor(w, c) {
   if (!w.cultures) w.cultures = {};
-  const key = c.homeSettlement ? "settlement-" + c.homeSettlement : "clearing";
+  const key = c.homeSettlement ? "settlement-" + c.homeSettlement : (c.cultureOrigin || "clearing");
+  if (c.homeSettlement) c.cultureOrigin = key;
   if (!w.cultures[key]) {
     const settlement = (w.settlements || []).find(s => key === "settlement-" + s.id);
     w.cultures[key] = { id:key, name:settlement ? settlement.name + " culture" : "Clearing culture",
