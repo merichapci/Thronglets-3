@@ -1,4 +1,4 @@
-import { ensureCognition, cognitiveCycle, cognitiveActionBias } from "./cognition.js?v=1";
+import { ensureCognition, cognitiveCycle, cognitiveActionBias, cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage } from "./cognition.js?v=2";
 import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome } from "./evolution.js?v=2";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=2";
@@ -587,7 +587,10 @@ export function ensureMind(w) {
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   ensureScience(w);
   for (const c of w.creatures) {
-    ensureCognition(c);
+    const mind=ensureCognition(c);
+    mind.worldModel.transitions ||= [];
+    mind.autobiography.chapters ||= []; mind.autobiography.themes ||= {};
+    mind.causalModel ||= {}; mind.languageModel ||= {understood:0,meanings:{},lastExchange:""}; mind.projects ||= [];
     ensureEvolution(c);
     ensureEmotion(c);
     ensureScholar(c);
@@ -915,6 +918,7 @@ function learnFromOutcome(c, reward, w) {
   b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
   if(b.recentActions.length>12)b.recentActions.shift();
   evolutionOutcome(c,w,b.lastAction,reward);
+  cognitiveOutcome(c,w,b.lastAction,reward);
   b.lastState=null; b.lastAction=null;
 }
 
@@ -1065,6 +1069,7 @@ function planReason(c, kind) {
     for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<=0){chosen=pool[i];break;}}
   }
   if(chosen.score<18) return false;
+  cognitiveCompareOptions(c,w,scores,chosen);
   goTo(c,chosen.target.x,chosen.target.y,chosen.state,chosen.goal);
   c.lastDecision=chosen.kind;
   const urgent = c.hunger < 18 || c.energy < 14 || c.social < 12;
@@ -1241,6 +1246,8 @@ function socialMind(w, c, particles) {
     && Math.hypot(o.x - c.x, o.y - c.y) < 2.1);
   if (!near.length) return;
   const other = near[Math.floor(Math.random() * near.length)];
+  cognitiveUnderstandLanguage(other,c,w);
+  cognitiveUnderstandLanguage(c,other,w);
   // Friendship grows with company; partners and babies grow it fastest.
   const bond = (other.id === c.partnerId || (c.children || []).includes(other.id)
     || (c.parents || []).includes(other.id)) ? 4 : 1.6;
