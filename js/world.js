@@ -538,7 +538,7 @@ export function ensureMind(w) {
   if (w.deaths === undefined) w.deaths = 0;
   for (const c of w.creatures) {
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
-    c.brain.q ||= {}; c.brain.learned ||= 0;
+    c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= [];
     if (c.griefTimer === undefined) c.griefTimer = 0;
     if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
@@ -574,6 +574,7 @@ function inheritTraits(w, baby, egg) {
   baby.bravery = mix("bravery");
   // Babies inherit a softened copy of useful family experience, not a fixed script.
   baby.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
+  baby.brain.skills ||= {}; baby.brain.actionStats ||= {}; baby.brain.explored ||= [];
   if (parents.length) {
     const inherited = {};
     for (const parent of parents) {
@@ -766,22 +767,36 @@ function brainState(c, w) {
 }
 function learnFromOutcome(c, reward) {
   const b=c.brain; if(!b || !b.lastState || !b.lastAction) return;
+  b.q ||= {}; b.actionStats ||= {}; b.skills ||= {};
   const row=b.q[b.lastState] || (b.q[b.lastState]={});
   const old=row[b.lastAction] || 0;
   const future=Object.values(b.q).reduce((best,r)=>Math.max(best,...Object.values(r||{})),0);
   row[b.lastAction]=old+0.22*(reward+0.72*future-old);
+  const stats=b.actionStats[b.lastAction] || (b.actionStats[b.lastAction]={success:0,tries:0,reward:0});
+  stats.tries++; stats.reward=stats.reward*0.8+reward*0.2;
+  if(reward>0.25) stats.success++;
+  // Repeated success crystallises a reusable skill, not just a higher action score.
+  if(stats.success>=3) {
+    const level=Math.min(5,1+Math.floor((stats.success-3)/4));
+    b.skills[b.lastAction]=Math.max(b.skills[b.lastAction]||0,level);
+  }
   b.learned=(b.learned||0)+1; b.lastReward=reward;
+  b.recentActions ||= [];
+  b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
+  if(b.recentActions.length>12)b.recentActions.shift();
   b.lastState=null; b.lastAction=null;
 }
 
 function planAutonomously(c, w) {
   c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
-  c.brain.q ||= {};
+  c.brain.q ||= {}; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= [];
   const scores = [];
   const stateKey = brainState(c,w);
   const learnedValues = c.brain.q[stateKey] || {};
   const add = (kind, score, target, goal, state) => {
-    if (Number.isFinite(score) && target) scores.push({kind,score:score+(learnedValues[kind]||0)*8,target,goal,state});
+    const skill=(c.brain.skills[kind]||0)*2.8;
+    const learned=(learnedValues[kind]||0)*8;
+    if (Number.isFinite(score) && target) scores.push({kind,score:score+learned+skill,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
     .sort((a,b) => Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
@@ -811,10 +826,18 @@ function planAutonomously(c, w) {
     if(parent) add("learn", 62+c.curiosity*0.25,{x:parent.x,y:parent.y},
       `learn from ${parent.name}`,"social");
   }
-  const explore={x:rand(2,COLS-2),y:rand(2,ROWS-2)};
-  if(!isRiver(explore.x,explore.y) && explore.x>riverCenter(explore.y)+1.4)
-    add("explore", 18+c.curiosity*0.58+c.intelligence*0.16,
-      explore,"explore somewhere I have never been","wander");
+  // Exploration uses a coarse personal map: familiar places lose novelty value.
+  let explore=null, novelty=-Infinity;
+  for(let attempt=0;attempt<14;attempt++) {
+    const point={x:rand(2,COLS-2),y:rand(2,ROWS-2)};
+    if(isRiver(point.x,point.y)||point.x<=riverCenter(point.y)+1.4)continue;
+    const cell=Math.floor(point.x/3)+":"+Math.floor(point.y/3);
+    const seen=(c.brain.explored||[]).includes(cell);
+    const value=(seen?-8:12)+Math.random()*3;
+    if(value>novelty){novelty=value;explore={...point,cell};}
+  }
+  if(explore) add("explore", 18+c.curiosity*0.58+c.intelligence*0.16+novelty,
+    explore,"investigate a place and see what I can discover","wander");
   const crowd=localCrowd(w,c.x,c.y);
   const overcrowding=Math.max(0,crowd-9)+Math.max(0,w.creatures.length-58)*0.12;
   if(overcrowding>0&&!c.migrationTarget) {
@@ -848,8 +871,12 @@ function planAutonomously(c, w) {
     journal(c,"This place is getting crowded. I want to explore and find somewhere new to live.");
   }
   if(chosen.kind==="explore") {
+    const cell=chosen.target.cell || (Math.floor(chosen.target.x/3)+":"+Math.floor(chosen.target.y/3));
+    c.brain.explored ||= [];
+    if(!c.brain.explored.includes(cell)) c.brain.explored.push(cell);
+    if(c.brain.explored.length>80)c.brain.explored.shift();
     c.exploreMeaning=Math.random()<0.45?"wonder":Math.random()<0.5?"tree":"river";
-    remember(c,"events",c.x,c.y,"decided to explore");
+    remember(c,"events",chosen.target.x,chosen.target.y,"investigated a new place");
   }
   if(chosen.kind==="care" && Math.random()<0.35) {
     feel(c,"pride",3); journal(c,`I chose to look after ${child.name}.`);
@@ -1004,6 +1031,23 @@ function socialMind(w, c, particles) {
       other.goal = "step back from the river";
       feel(other, "gratitude", 14);
       return;
+    }
+  }
+
+  // Social learning: experienced neighbours pass on useful learned skills.
+  c.brain ||= {q:{},skills:{},actionStats:{},learned:0};
+  other.brain ||= {q:{},skills:{},actionStats:{},learned:0};
+  c.brain.skills ||= {}; other.brain.skills ||= {};
+  if(Math.random()<0.22) {
+    const transferable=Object.entries(c.brain.skills).filter(([skill,level])=>
+      level>(other.brain.skills[skill]||0));
+    if(transferable.length) {
+      const [skill,level]=transferable[Math.floor(Math.random()*transferable.length)];
+      other.brain.skills[skill]=Math.max(other.brain.skills[skill]||0,Math.max(1,level-1));
+      other.brain.learned=(other.brain.learned||0)+1;
+      journal(other, c.name+" showed me a better way to "+skill+". I will try it myself.");
+      feel(c,"pride",4); feel(other,"wonder",5);
+      colonyLog(w,"🧠 "+c.name+" shared a learned "+skill+" skill with "+other.name+".");
     }
   }
 
