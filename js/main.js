@@ -4,8 +4,8 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=18";
-import { drawWorld, project, unproject } from "./render.js?v=8";
+} from "./world.js?v=21";
+import { drawWorld, project, unproject } from "./render.js?v=9";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
@@ -346,7 +346,7 @@ function refreshPanel(force) {
       <p><strong>Emotional experiences:</strong> ${(c.emotion?.history || []).slice(-3).reverse().map(e=>esc(e.detail)).join(" · ") || "My emotional history is just beginning."}</p>
       <p><strong>Life memories:</strong> ${(c.cognition?.episodes || []).slice(-4).reverse().map(e=>esc(e.detail)).join(" · ") || "My story is just beginning."}</p>
       <p><strong>Personal ambitions:</strong> ${(c.cognition?.goals || []).map(g=>esc(g.text)).join(" · ") || "I am deciding what matters to me."}</p>
-      <p><strong>Cognitive evolution:</strong> ${c.evolution?.decisionsReviewed || 0} outcomes reviewed · ${c.evolution?.model?.observations || 0} world observations · ${c.evolution?.simulations || 0} action forecasts<br><strong>Current prediction:</strong> ${esc(c.evolution?.lastForecast || "Gathering evidence.")}<br><strong>Latest reflection:</strong> ${esc(c.evolution?.lastReflection || "I have not reviewed an outcome yet.")}<br><strong>Emerging priorities:</strong> ${(c.evolution?.goals || []).slice(0,3).map(g=>esc(g.text)).join(" · ") || "Still deciding what matters."}</p></div>
+      <p><strong>Cognitive evolution:</strong> ${c.evolution?.decisionsReviewed || 0} outcomes reviewed · ${c.evolution?.model?.observations || 0} world observations · ${c.evolution?.comparisons || 0} action comparisons<br><strong>Current prediction:</strong> ${esc(c.evolution?.lastForecast || "Gathering evidence.")}<br><strong>Latest reflection:</strong> ${esc(c.evolution?.lastReflection || "I have not reviewed an outcome yet.")}<br><strong>Emerging priorities:</strong> ${(c.evolution?.goals || []).slice(0,3).map(g=>esc(g.text)).join(" · ") || "Still deciding what matters."}</p></div>
     ${c.plan ? `<div><h3>My current plan</h3>
       <p><strong>Goal:</strong> ${esc(c.plan.goal || c.goal || "Deciding")}
       <br><strong>Step ${Math.min((c.plan.stepIndex || 0) + 1, (c.plan.steps || []).length)} of ${(c.plan.steps || []).length}:</strong>
