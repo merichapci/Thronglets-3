@@ -1,7 +1,7 @@
 import { ensureCognition, cognitiveCycle, cognitiveActionBias, cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage } from "./cognition.js?v=2";
 import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome } from "./evolution.js?v=2";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
-import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=2";
+import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=3";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
