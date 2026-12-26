@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=6";
+} from "./world.js?v=7";
 import { drawWorld, project, unproject } from "./render.js?v=4";
 import { portraitSVG } from "./sprite.js?v=4";
 
@@ -296,6 +296,8 @@ function refreshPanel(force) {
     .concat((c.memory.events || []).map((m) => `✨ ${m.note}`))
     .slice(-7);
   const journal = (c.journal || []).slice(-4);
+  const skillNames = Object.entries(c.brain?.skills || {}).filter(([,level])=>level>0)
+    .map(([skill,level])=>skill+" Lv."+level);
   $("mind").innerHTML = `
     <div><h3>Right now</h3>
       <p class="thought">💭 ${esc(c.thoughtText || c.goal || "…")}</p>
@@ -307,7 +309,8 @@ function refreshPanel(force) {
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
       <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
-      ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p></div>
+      ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p>
+      ${skillNames.length ? `<p><strong>Learned skills:</strong> ${esc(skillNames.join(" · "))}</p>` : "<p>Still experimenting and developing skills.</p>"}</div>
     <div><h3>Family & friends</h3><p>Parents: ${esc(parents)}
       ${partner ? `<br>Partner: 💛 ${esc(partner)}` : ""}
       ${kids.length ? `<br>Children: ${esc(kids.join(", "))}` : ""}
