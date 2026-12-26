@@ -12,8 +12,40 @@ export const LESSONS=[
  {id:"gravity",topic:"physics",title:"Gravity attracts masses",fact:"Gravity is an interaction between masses. On Earth it gives objects weight and influences their motion.",question:"How does gravity affect objects when they are dropped?",test:"Predict and compare the motion of objects released from the same height."},
  {id:"atoms",topic:"chemistry",title:"Matter is made of atoms",fact:"Ordinary matter is made from atoms. Atoms can join into molecules, and chemical reactions rearrange atoms.",question:"How can new substances form while atoms are conserved?",test:"Track atoms before and after a simple reaction model."},
  {id:"water",topic:"earth science",title:"Water cycles through environments",fact:"Water evaporates, condenses and falls as precipitation, moving between oceans, land, air and living things.",question:"How does the Sun help drive the water cycle?",test:"Model evaporation, condensation and precipitation."},
+
+ // Mathematics pathway: foundations through algebra, geometry and data.
+ {id:"math-count",topic:"mathematics",title:"Counting and place value",fact:"Our number system uses ten digits. A digit's position gives its value: in 352, the 3 means three hundreds, the 5 means five tens and the 2 means two ones.",question:"Why does the position of a digit change its value?",test:"Build numbers from hundreds, tens and ones, then compare them."},
+ {id:"math-add",topic:"mathematics",title:"Addition and subtraction",fact:"Addition combines quantities. Subtraction finds a difference or removes a quantity. They are inverse operations: if 8 + 5 = 13, then 13 - 5 = 8.",question:"How can subtraction check an addition?",test:"Solve a total in two ways and use the inverse operation to check."},
+ {id:"math-multiply",topic:"mathematics",title:"Multiplication and division",fact:"Multiplication is repeated equal groups. Division shares into equal groups or asks how many groups fit. They are inverse operations.",question:"How are multiplication and division connected?",test:"Represent 4 groups of 3, then share 12 into groups of 3."},
+ {id:"math-fractions",topic:"mathematics",title:"Fractions describe parts of a whole",fact:"A fraction has a numerator and denominator. The denominator tells how many equal parts make a whole; the numerator counts how many parts are selected.",question:"Why must the parts be equal for a fraction?",test:"Show one half and two quarters, and explain why they are equal."},
+ {id:"math-decimals",topic:"mathematics",title:"Decimals and percentages",fact:"Decimals use place value to represent parts of a whole. One tenth is 0.1 and one hundredth is 0.01. A percentage means a number of parts per hundred.",question:"How can 0.5, one half and 50% describe the same amount?",test:"Convert simple tenths and halves between fractions, decimals and percentages."},
+ {id:"math-ratio",topic:"mathematics",title:"Ratios and proportion",fact:"A ratio compares quantities. Equivalent ratios preserve the same relationship, such as 1:2 and 2:4.",question:"How can a recipe be enlarged without changing its proportions?",test:"Scale both parts of a ratio by the same factor."},
+ {id:"math-algebra",topic:"mathematics",title:"Algebra uses symbols for unknowns",fact:"An algebraic variable stands for a number. An equation says two expressions have the same value. The same operation on both sides preserves equality.",question:"How can we find an unknown while keeping an equation balanced?",test:"Solve x + 4 = 11 by doing the inverse operation to both sides."},
+ {id:"math-geometry",topic:"mathematics",title:"Shapes, angles and geometry",fact:"Geometry studies shapes, sizes, positions and space. A triangle has three sides; angles measure turns. A right angle is 90 degrees.",question:"What properties can distinguish one shape from another?",test:"Classify shapes by sides and angles, and find missing angles in simple examples."},
+ {id:"math-measure",topic:"mathematics",title:"Measurement and units",fact:"Measurement compares a quantity with a standard unit. Length, area, volume, mass and time use different units; conversions must preserve the quantity.",question:"Why do we need shared standard units?",test:"Measure a length in centimetres and convert it to metres."},
+ {id:"math-patterns",topic:"mathematics",title:"Patterns and sequences",fact:"A sequence follows a rule. A constant difference creates an arithmetic sequence; for example 3, 6, 9, 12 increases by 3 each time.",question:"How can you predict a later term from a pattern?",test:"Describe the rule and find the next two terms."},
+ {id:"math-statistics",topic:"mathematics",title:"Statistics and data",fact:"Statistics helps describe and interpret data. The mean is the total divided by the count; the median is the middle value when data are ordered.",question:"When might the median describe a typical value better than the mean?",test:"Compare mean and median for a data set containing an extreme value."},
+ {id:"math-probability",topic:"mathematics",title:"Probability and uncertainty",fact:"Probability measures how likely an event is, from 0 for impossible to 1 for certain. For equally likely outcomes, probability is favourable outcomes divided by all outcomes.",question:"Why does a fair coin have a one-half chance of landing heads?",test:"List equally likely outcomes and calculate a simple probability."},
  {id:"humans",topic:"human life",title:"Humans are social mammals",fact:"Humans are mammals. They learn language and culture, cooperate in groups and depend on biological and social systems.",question:"How do learning and cooperation shape human societies?",test:"Compare how knowledge spreads through families and communities."}
 ];
+
+export function makeMathExercise(){
+ const r=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+ const kind=["addition","subtraction","multiplication","division","fractions","algebra","geometry","sequence","mean"][r(0,8)];
+ let a,b,answer,question,working;
+ if(kind==="addition"){a=r(12,89);b=r(11,79);answer=a+b;question=a+" + "+b+" = ?";working="Add the tens and ones: "+a+" + "+b+" = "+answer+".";}
+ else if(kind==="subtraction"){a=r(35,99);b=r(11,a-1);answer=a-b;question=a+" − "+b+" = ?";working="Find the difference: "+a+" − "+b+" = "+answer+".";}
+ else if(kind==="multiplication"){a=r(2,12);b=r(2,12);answer=a*b;question=a+" × "+b+" = ?";working="Count "+a+" groups of "+b+": "+a+" × "+b+" = "+answer+".";}
+ else if(kind==="division"){b=r(2,12);answer=r(2,12);a=b*answer;question=a+" ÷ "+b+" = ?";working="Share "+a+" into "+b+" equal groups: "+a+" ÷ "+b+" = "+answer+".";}
+ else if(kind==="fractions"){a=r(1,4);answer=a/4;question:"";question="What is "+a+"/4 as a decimal?";working=a+"/4 means "+a+" divided by 4, which is "+answer+".";}
+ else if(kind==="algebra"){a=r(2,15);b=r(3,18);answer=b-a;question="If x + "+a+" = "+b+", what is x?";working="Subtract "+a+" from both sides: x = "+b+" − "+a+" = "+answer+".";}
+ else if(kind==="geometry"){a=r(25,80);b=r(25,80);answer=180-a-b;question="A triangle has angles "+a+"° and "+b+"°. What is the third angle?";working="Angles in a triangle total 180°: 180 − "+a+" − "+b+" = "+answer+"°.";}
+ else if(kind==="sequence"){a=r(2,9);b=r(2,7);answer=a+4*b;question:"";question="Continue the sequence "+[a,a+b,a+2*b,a+3*b].join(", ")+", __";working="The pattern adds "+b+" each time, so the next term is "+answer+".";}
+ else {const values=[r(1,9),r(1,9),r(1,9)];answer=(values[0]+values[1]+values[2])/3;question="Find the mean of "+values.join(", ")+".";
+ working="Add the values and divide by 3: ("+values.join(" + ")+") ÷ 3 = "+answer+".";}
+ return {kind,question,answer,working};
+}
+
 export function ensureScholar(c){
  c.scholar ||= {knowledge:{},interests:[],questions:[],hypotheses:[],experiments:[],discoveries:[],lessonsCompleted:0,nextStudyAt:0,lastLesson:null};
  const s=c.scholar;s.knowledge ||= {};s.interests ||= [];s.questions ||= [];s.hypotheses ||= [];s.experiments ||= [];s.discoveries ||= [];
@@ -60,6 +92,13 @@ export function studyCycle(w,c,dt){
   const other=peer[Math.floor(Math.random()*peer.length)],os=ensureScholar(other);
   os.knowledge[lesson.id]={...old,mastery:Math.max(1,old.mastery-1),evidence:1,lastStudied:now};
   os.lastLesson=lesson.id;science.sharedLessons++;
+ }
+ if(lesson.topic==="mathematics"){
+  const exercise=makeMathExercise();s.math ||= {practice:0,solved:0,lastExercise:null,skills:{}};
+  s.math.practice++;s.math.lastExercise={...exercise,time:now};
+  s.math.skills[exercise.kind]=(s.math.skills[exercise.kind]||0)+1;
+  if(exercise.kind==="addition"||exercise.kind==="subtraction"||exercise.kind==="multiplication"||exercise.kind==="division"||exercise.kind==="algebra")s.math.solved++;
+  if(c.journal){c.journal.push("I practised maths: "+exercise.question+" The worked solution is "+exercise.answer+".");if(c.journal.length>35)c.journal.shift();}
  }
  if(c.journal){c.journal.push("I studied "+lesson.title+". I wonder: "+lesson.question);if(c.journal.length>35)c.journal.shift();}
  if(w.log){w.log.unshift({text:"🔬 "+c.name+" studied "+lesson.title+" ("+lesson.topic+").",time:now});if(w.log.length>100)w.log.length=100;}
