@@ -1,4 +1,5 @@
 import { ensureCognition, cognitiveCycle, cognitiveActionBias } from "./cognition.js?v=1";
+import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome } from "./evolution.js?v=1";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
@@ -587,6 +588,7 @@ export function ensureMind(w) {
   ensureScience(w);
   for (const c of w.creatures) {
     ensureCognition(c);
+    ensureEvolution(c);
     ensureEmotion(c);
     ensureScholar(c);
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
@@ -912,6 +914,7 @@ function learnFromOutcome(c, reward, w) {
   b.recentActions ||= [];
   b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
   if(b.recentActions.length>12)b.recentActions.shift();
+  evolutionOutcome(c,w,b.lastAction,reward);
   b.lastState=null; b.lastAction=null;
 }
 
@@ -976,7 +979,8 @@ function planReason(c, kind) {
     const localCulture=cultureFor(w,c).values[kind]||0;
     const planBonus=c.plan && c.plan.kind===kind && c.plan.status!=="complete" ? 13 : 0;
     const cognitiveBias=cognitiveActionBias(c,kind);
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus+cognitiveBias-repetitionPenalty;
+    const evolutionBias=evolutionActionBias(c,kind);
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus+cognitiveBias+evolutionBias-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
@@ -1112,6 +1116,7 @@ function stepMind(w, dt, particles) {
   for (const c of w.creatures) {
     const f = c.feelings;
     cognitiveCycle(c,w,dt);
+    evolutionCycle(c,w,dt);
     emotionalCycle(c,w,dt);
     studyCycle(w,c,dt);
     // Feelings drift toward what life is actually like right now.
