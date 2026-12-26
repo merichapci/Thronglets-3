@@ -223,14 +223,20 @@ function handleTap(clientX, clientY) {
       const d = Math.hypot(item.x - x, item.y - y);
       if (d < bestD) { bestD = d; best = { type: "border", item }; }
     }
-    if (!best) { toast("Tap closer to a tree or rock."); return; }
+    for (let i = 0; i < world.foods.length; i++) {
+      const item = world.foods[i], d = Math.hypot(item.x - x, item.y - y);
+      if (d < bestD) { bestD = d; best = { type: "food", index: i, item }; }
+    }
+    if (!best) { toast("Tap closer to a tree, rock, berry or placed item."); return; }
     if (best.type === "placed") world.placed.splice(best.index, 1);
+    else if (best.type === "food") world.foods.splice(best.index, 1);
     else {
       if (!world.removedScenery) world.removedScenery = [];
       world.removedScenery.push(`${best.item.kind}:${best.item.seed}`);
     }
-    colonyLog(world, `🪓 The caretaker removed a ${best.item.kind}.`);
-    toast(` ${best.item.kind === "tree" ? "Tree" : "Rock"} removed.`);
+    const removedName = best.type === "food" ? "berries" : best.item.kind;
+    colonyLog(world, `🪓 The caretaker removed ${best.type === "food" ? "some berries" : "a " + removedName}.`);
+    toast(`${removedName === "tree" ? "Tree" : removedName === "rock" ? "Rock" : "Berries"} removed.`);
     dirty = true; save(); return;
   }
   if (isRiver(gx, gy)) { toast("Too splashy there — try the grass."); return; }
@@ -344,7 +350,7 @@ function refreshPanel(force) {
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
       <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
-      ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p>
+      ${c.planCount || 0} decision${(c.planCount || 0) === 1 ? "" : "s"} made · ${c.brain?.learned || 0} lesson${(c.brain?.learned || 0) === 1 ? "" : "s"} learned</p>
       <p><strong>Caretaker relationship:</strong> ${Math.round(c.caretakerBond?.bond || 0)} bond ·
       ${Math.round(c.caretakerBond?.familiarity || 0)} familiarity
       <br><strong>What I remember:</strong> ${esc(c.caretakerBond?.lastReaction || "I am still getting to know the caretaker.")}
@@ -426,9 +432,10 @@ function refreshLog() {
   $("language").innerHTML += crises.map(c => "<div class=workshop-project><strong>⚠️ " + esc(c.title) + "</strong><br>" + esc(c.detail) + "<br><small>" + esc(c.status) + " · severity " + Math.round(c.severity*100) + "% · colony capability " + Math.round(c.capability*100) + "% vs complexity " + Math.round(c.complexity*100) + "% · " + Math.round(c.progress) + "% resolved</small></div>").join("") || "<p>No civilisation-scale crisis is active. For now, their clever plans are behaving.</p>";
   $("language").innerHTML += "<p>Philosophies spread through social life and become factions. Rival factions can deadlock, while ambitious technology can create crises whose complexity exceeds the colony capacity to respond.</p>";
    const technology = world.technology || {structures:[],effects:{},installed:[],installations:0,automationTicks:0};
-   $("language").innerHTML += "<h3>⚙️ Working technology</h3><p><strong>" + (technology.installations || 0) + " installations</strong> · " + (technology.installed || []).length + " technologies active · " + (technology.automationTicks || 0) + " automation cycles</p>";
-   const techNames = {"stone-tools":"Stone tools","seed-farm":"Seed farms","water-wheel":"Water wheel","kiln":"Clay kiln","windmill":"Windmill","printing-press":"Printing press","battery":"Stored electricity","radio":"Radio network","robot-arm":"Cleaning robot","solar-grid":"Solar energy grid","research-computer":"Research computer","orbital-probe":"Orbital probe","advanced-battery":"Advanced energy-storage cell"};
-   $("language").innerHTML += (technology.installed || []).map(id => "<div class=\"workshop-project\"><strong>⚡ " + esc(techNames[id] || id) + "</strong><br>Active in the world</div>").join("") || "<p>No working inventions installed yet. Their first successful invention will change the clearing.</p>";
+   $("language").innerHTML += "<h3>⚙️ Working technology</h3><p><strong>" + (technology.installations || 0) + " installations</strong> · " + (technology.installed || []).length + " technologies active · " + Number(technology.automationTicks || 0).toFixed(1) + " automation cycles</p>";
+   const techNames = {"stone-tools":"Stone tools","seed-farm":"Seed farms","water-wheel":"Water wheel","kiln":"Clay kiln","windmill":"Windmill","printing-press":"Printing press","battery":"Stored electricity","radio":"Radio network","robot-arm":"Cleaning robot","cleaner-bot":"Cleaning robot","solar-grid":"Solar energy grid","research-computer":"Research computer","orbital-probe":"Orbital probe","orbital probe":"Orbital probe","advanced-battery":"Advanced energy-storage cell"};
+   const uniqueTech = [...new Map((technology.installed || []).map(id => [({"cleaner-bot":"robot-arm","orbital probe":"orbital-probe"}[String(id).toLowerCase()] || String(id).toLowerCase()), id])).entries()];
+   $("language").innerHTML += uniqueTech.map(([canonical,id]) => "<div class=\"workshop-project\"><strong>⚡ " + esc(techNames[id] || techNames[canonical] || id) + "</strong><br>Active in the world</div>").join("") || "<p>No working inventions installed yet. Their first successful invention will change the clearing.</p>";
    $("language").innerHTML += "<p><strong>World effects:</strong> " + Math.round((technology.effects?.gatheringBonus || 0)*100) + "% improved gathering · " + Math.round((technology.effects?.energyEfficiency || 0)*100) + "% reduced energy use · " + Math.round((technology.effects?.cleanupSpeed || 0)*100) + "% faster cleanup</p>";
    $("language").innerHTML += "<h3>🤖 Robotic workforce</h3><p><strong>" + (technology.robots || []).length + " specialist robots</strong> · " + (technology.robots || []).reduce((n,r)=>n+(r.cycles||0),0) + " completed work cycles</p>";
    $("language").innerHTML += (technology.robots || []).map(r => "<div class=\"workshop-project\"><strong>🤖 " + esc(r.name) + "</strong><br>" + esc(r.role) + " · " + esc(r.task || "waiting") + " · " + (r.cycles || 0) + " jobs completed</div>").join("") || "<p>Robotic workers unlock as the colony invents robotics technology.</p>";
@@ -458,7 +465,7 @@ function refreshBadge() {
   $("egg-num").textContent = world.eggs.length
     ? `+${world.eggs.length} egg${world.eggs.length === 1 ? "" : "s"}` : "";
   $("pop-badge").setAttribute("aria-label",
-    `Population ${world.creatures.length}, ${world.eggs.length} eggs, ${world.deaths || 0} deaths`);
+    `Population ${world.creatures.length}, ${world.eggs.length} egg${world.eggs.length === 1 ? "" : "s"}, ${world.deaths || 0} deaths`);
 }
 
 function chooseTool(t) {
@@ -479,6 +486,7 @@ function init() {
     .map((m) => `<option value="${m}">${m}</option>`).join("");
   meaningSel.value = "hello";
   resize();
+  $("pause").setAttribute("aria-label", "Pause the world");
   window.addEventListener("resize", resize);
   canvas.addEventListener("pointerdown", (e) => handleTap(e.clientX, e.clientY));
   document.querySelectorAll("#tools .tool").forEach((b) =>
@@ -588,6 +596,7 @@ function init() {
       if (p.life <= 0) particles.splice(i, 1);
     }
     drawWorld(ctx, view, world, particles, now / 1000, selectedId, caretakerLooking);
+    if (!window.__throngletsFirstFrame) { window.__throngletsFirstFrame = true; $("loading").hidden = true; }
     uiTimer += dt;
     if (uiTimer > 0.5) {
       uiTimer = 0;
