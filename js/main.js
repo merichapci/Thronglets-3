@@ -4,8 +4,8 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=9";
-import { drawWorld, project, unproject } from "./render.js?v=4";
+} from "./world.js?v=10";
+import { drawWorld, project, unproject } from "./render.js?v=5";
 import { portraitSVG } from "./sprite.js?v=4";
 
 const SAVE_KEY = "thronglets-3-world-v1";
