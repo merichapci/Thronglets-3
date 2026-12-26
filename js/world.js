@@ -581,7 +581,7 @@ export function ensureMind(w) {
   if (w.deaths === undefined) w.deaths = 0;
   for (const c of w.creatures) {
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
-    c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= [];
+    c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= []; c.brain.strategyGenes ||= {};
     if (c.griefTimer === undefined) c.griefTimer = 0;
     if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
@@ -618,7 +618,27 @@ function inheritTraits(w, baby, egg) {
   // Babies inherit a softened copy of useful family experience, not a fixed script.
   baby.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
   baby.brain.skills ||= {}; baby.brain.actionStats ||= {}; baby.brain.explored ||= [];
+  baby.brain.strategyGenes ||= {};
   if (parents.length) {
+    // Successful strategies become heritable colony knowledge. Parents that
+    // survived longer and raised more offspring contribute more strongly.
+    const inheritedGenes = {};
+    const geneWeights = {};
+    for (const parent of parents) {
+      const parentBrain = parent.brain || {};
+      const weight = 1 + Math.min(2, (parent.age || 0) / 600)
+        + Math.min(2, (parent.children || []).length * 0.35);
+      for (const [action, value] of Object.entries(parentBrain.strategyGenes || {})) {
+        inheritedGenes[action] = (inheritedGenes[action] || 0) + value * weight;
+        geneWeights[action] = (geneWeights[action] || 0) + weight;
+      }
+    }
+    for (const [action, total] of Object.entries(inheritedGenes)) {
+      const inheritedValue = total / Math.max(1, geneWeights[action]);
+      baby.brain.strategyGenes[action] = clamp(
+        inheritedValue + rand(-0.12, 0.12), -3, 3
+      ) * 0.82;
+    }
     const inherited = {};
     for (const parent of parents) {
       for (const [state, actions] of Object.entries(parent.brain?.q || {})) {
@@ -812,7 +832,7 @@ function brainState(c, w) {
 }
 function learnFromOutcome(c, reward) {
   const b=c.brain; if(!b || !b.lastState || !b.lastAction) return;
-  b.q ||= {}; b.actionStats ||= {}; b.skills ||= {};
+  b.q ||= {}; b.actionStats ||= {}; b.skills ||= {}; b.strategyGenes ||= {};
   const row=b.q[b.lastState] || (b.q[b.lastState]={});
   const old=row[b.lastAction] || 0;
   const future=Object.values(b.q).reduce((best,r)=>Math.max(best,...Object.values(r||{})),0);
@@ -830,6 +850,11 @@ function learnFromOutcome(c, reward) {
     const level=Math.min(5,1+Math.floor((stats.success-3)/4));
     b.skills[b.lastAction]=Math.max(b.skills[b.lastAction]||0,level);
   }
+  // Lifetime strategy inheritance: repeated useful outcomes strengthen a
+  // behaviour that can later pass to offspring; poor outcomes weaken it.
+  b.strategyGenes[b.lastAction] = clamp(
+    (b.strategyGenes[b.lastAction] || 0) + reward * 0.055, -3, 3
+  );
   b.learned=(b.learned||0)+1; b.lastReward=reward;
   b.recentActions ||= [];
   b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
@@ -840,6 +865,7 @@ function learnFromOutcome(c, reward) {
 function planAutonomously(c, w) {
   c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
   c.brain.q ||= {}; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= [];
+  c.brain.strategyGenes ||= {};
   const scores = [];
   const stateKey = brainState(c,w);
   const learnedValues = c.brain.q[stateKey] || {};
@@ -869,7 +895,8 @@ function planAutonomously(c, w) {
       :kind==="care"?style.helper*6
       :kind==="social"?style.social*4
       :kind==="home"?style.homebody*4:0;
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus-repetitionPenalty;
+    const inheritedCulture=(c.brain.strategyGenes[kind]||0)*6;
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
