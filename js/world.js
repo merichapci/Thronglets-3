@@ -572,6 +572,21 @@ function inheritTraits(w, baby, egg) {
   baby.sociability = mix("sociability");
   baby.kindness = mix("kindness");
   baby.bravery = mix("bravery");
+  // Babies inherit a softened copy of useful family experience, not a fixed script.
+  baby.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
+  if (parents.length) {
+    const inherited = {};
+    for (const parent of parents) {
+      for (const [state, actions] of Object.entries(parent.brain?.q || {})) {
+        inherited[state] ||= {};
+        for (const [action, value] of Object.entries(actions || {})) {
+          inherited[state][action] = Math.max(inherited[state][action] || 0, value * 0.65);
+        }
+      }
+    }
+    baby.brain.q = Object.fromEntries(Object.entries(inherited).slice(-40));
+    baby.brain.learned = Math.floor(parents.reduce((sum,p)=>sum+(p.brain?.learned||0),0) / parents.length * 0.25);
+  }
   if (parents.length && Math.random() < 0.1) {
     baby.tint = Math.floor(Math.random() * 6); // tunic mutation
     colonyLog(w, `✨ ${baby.name} hatched with a brand-new tunic shade!`);
