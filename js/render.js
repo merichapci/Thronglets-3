@@ -68,10 +68,10 @@ function drawRock(ctx, sx, sy, s, seed) {
   }
 }
 
-function drawCreature(ctx, sx, sy, s, c, time, selected) {
+function drawCreature(ctx, sx, sy, s, c, time, selected, caretakerLooking) {
   const grow = c.age < 90 ? 0.58 + (c.age / 90) * 0.42 : 1;
   const px = Math.max(s * 0.68, 0.92) * grow;
-  const moving = c.state !== "idle" && c.state !== "sleep";
+  const moving = !caretakerLooking && c.state !== "idle" && c.state !== "sleep";
   const bob = moving ? Math.abs(Math.sin(c.bobPhase)) * 2.2 * px
     : Math.sin(time * 2 + c.id) * 0.35 * px;
   const spriteW = SPRITE_W * px, spriteH = SPRITE_H * px;
@@ -89,11 +89,22 @@ function drawCreature(ctx, sx, sy, s, c, time, selected) {
   const feeling = f.fear > 55 ? "scared" : f.sadness > 58 ? "sad"
     : f.love > 68 ? "in love" : f.joy > 78 ? "joyful"
     : f.loneliness > 65 ? "lonely" : "content";
-  drawThrongletSprite(ctx, sx, sy - bob, px, {
-    tint: c.tint, flip: c.facing < 0,
-    blink: c.state === "sleep" || c.blinkTimer < 0,
-    moving, phase: c.bobPhase, feeling,
-  });
+  if (caretakerLooking) {
+    ctx.save();
+    ctx.translate(sx, sy - bob - 1.4 * px);
+    ctx.rotate(-0.055);
+    drawThrongletSprite(ctx, 0, 0, px, {
+      tint: c.tint, flip: c.facing < 0, blink: false,
+      moving: false, phase: c.bobPhase, feeling, lookUp: true,
+    });
+    ctx.restore();
+  } else {
+    drawThrongletSprite(ctx, sx, sy - bob, px, {
+      tint: c.tint, flip: c.facing < 0,
+      blink: c.state === "sleep" || c.blinkTimer < 0,
+      moving, phase: c.bobPhase, feeling,
+    });
+  }
   // Floating feeling indicators.
   const indicator = feeling === "in love" ? ["♥", "#ff5d85"]
     : feeling === "sad" ? ["😭", "#7ec8f2"]
@@ -183,7 +194,7 @@ function drawFood(ctx, sx, sy, s, id) {
   ctx.fill();
 }
 
-export function drawWorld(ctx, v, w, particles, time, selectedId) {
+export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooking = false) {
   const grad = ctx.createLinearGradient(0, 0, 0, v.h);
   grad.addColorStop(0, "#17463a");
   grad.addColorStop(0.55, "#1e5540");
@@ -253,7 +264,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId) {
     else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
     else if(e.o.insideHouseId) { /* hidden while indoors */ }
-    else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId); }
+    else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId, caretakerLooking); }
   }
   // Small signs mark communities the Thronglets founded on their own.
   for(const settlement of (w.settlements||[])) {
