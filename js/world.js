@@ -1339,6 +1339,9 @@ export function recordCaretakerVisit(w) {
       c.thoughtText = closeness > 0.55 ? "I know this familiar caretaker. They came back!"
         : lonely ? "The caretaker came back. I was hoping to see them."
         : "The caretaker is here again. What will happen today?";
+      c.bubble = closeness > 0.55 ? "♥" : lonely ? "♥" : curious ? "!" : "…";
+      c.thought = false;
+      c.bubbleTimer = 2.2;
     }
     const learned = Object.entries(bond.routines || {}).sort((a,b)=>b[1]-a[1])[0];
     if (learned && learned[1] >= 3) {
