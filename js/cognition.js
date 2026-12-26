@@ -162,7 +162,7 @@ export function cognitiveCycle(c,w,dt){
       createdAt:w.simTime||0,progress:0,status:"active",setbacks:0});
     m.identity.lifeTheme=next.text;
     m.innerThought="A small life is not enough for a mind full of questions. I want to "+next.text+".";
-    if(w.colonyLog)w.colonyLog("🌠 "+c.name+" developed a grand ambition: "+next.text+".");
+    cognitionLog(w,"🌠 "+c.name+" developed a grand ambition: "+next.text+".");
   }
   // Brilliant minds ask questions their current knowledge cannot answer.
   if(intellect>0.68&&curiosity>0.58&&Math.random()<0.14){
@@ -195,7 +195,7 @@ export function cognitiveCycle(c,w,dt){
   if(activeAmbition&&Math.random()<0.18){
     activeAmbition.progress=Math.min(100,activeAmbition.progress+1+intellect*2);
     if(activeAmbition.progress>=100){activeAmbition.status="achieved";activeAmbition.completedAt=w.simTime||0;
-      if(w.colonyLog)w.colonyLog("🏆 "+c.name+" achieved an ambition: "+activeAmbition.text+".");
+      cognitionLog(w,"🏆 "+c.name+" achieved an ambition: "+activeAmbition.text+".");
       m.identity.selfConcept="I am "+c.name+", a mind that can turn impossible questions into new beginnings.";
     }
   }
