@@ -569,6 +569,9 @@ export function dominantFeeling(c) {
 }
 
 export function ensureMind(w) {
+  // Upgrade existing saved colonies with the house introduced in v10.
+  if (!Array.isArray(w.houses)) w.houses = [{ id: 1, x: COLS - 5.2, y: ROWS / 2 + 1.2, name: "Little Hearth" }];
+  if (w.nextHouseId === undefined) w.nextHouseId = Math.max(0, ...w.houses.map(h => h.id || 0)) + 1;
   if (!w.language) w.language = {};
   if (!w.log) w.log = [];
   if (!w.splats) w.splats = [];
