@@ -1,7 +1,7 @@
 import { ensureCognition, cognitiveCycle, cognitiveActionBias, cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage } from "./cognition.js?v=4";
 import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome } from "./evolution.js?v=2";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
-import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=5";
+import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=6";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -683,6 +683,17 @@ function inheritTraits(w, baby, egg) {
   baby.sociability = mix("sociability");
   baby.kindness = mix("kindness");
   baby.bravery = mix("bravery");
+  // A small, softened sample of learned knowledge can pass to the next generation.
+  if (parents.length) {
+    const inheritedLessons = {};
+    for (const parent of parents) for (const [id, lesson] of Object.entries(parent.scholar?.knowledge || {})) {
+      if ((lesson.mastery || 0) >= 2 && (!inheritedLessons[id] || inheritedLessons[id].mastery < lesson.mastery)) inheritedLessons[id] = lesson;
+    }
+    baby.scholar ||= {knowledge:{},interests:[],questions:[],hypotheses:[],experiments:[],discoveries:[],collaborations:[]};
+    baby.scholar.knowledge ||= {};
+    for (const [id, lesson] of Object.entries(inheritedLessons).slice(0,6)) baby.scholar.knowledge[id] = {...lesson,mastery:Math.max(1,lesson.mastery-1),evidence:1,inherited:true};
+    baby.scholar.interests = [...new Set(parents.flatMap(p=>p.scholar?.interests||[]))].slice(0,5);
+  }
   // Babies inherit a softened copy of useful family experience, not a fixed script.
   baby.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
   baby.brain.skills ||= {}; baby.brain.actionStats ||= {}; baby.brain.explored ||= [];
