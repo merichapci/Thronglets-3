@@ -106,6 +106,15 @@ function assessCrises(w,p,factions){
    if(crisis.progress>=100){crisis.status="resolved";crisis.resolvedAt=w.simTime||0;log(w,"🤝 The colony resolved "+crisis.title+" through cooperation and hard lessons.");}
   }else{
    crisis.status="unresolved";crisis.severity=clamp(crisis.severity+0.045,0,1);
+   if(crisis.type==="runaway-progress"){
+    const effects=w.technology?.effects;
+    if(effects&&Number.isFinite(effects.researchBonus))effects.researchBonus=Math.max(0,effects.researchBonus-0.015);
+   }else if(crisis.type==="ideological-deadlock"){
+    for(const c of population){c.politics.dissent=clamp((c.politics.dissent||0)+0.025,0,1);c.social=clamp((c.social||0)-0.25,0,100);}
+   }else if(crisis.type==="resource-strain"){
+    if((w.foods||[]).length)w.foods.pop();
+    for(const c of population)c.hunger=clamp((c.hunger||0)-0.45,0,100);
+   }
    if(crisis.attempts===1||crisis.attempts%4===0)log(w,"🧩 "+crisis.title+" remains beyond the colony's current ability to solve. The consequences are worsening.");
   }
  }
