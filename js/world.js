@@ -4,7 +4,7 @@ import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=8";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
 import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
-import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=1";
+import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=2";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
