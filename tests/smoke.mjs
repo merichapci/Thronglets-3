@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
+import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
+import { studyCycle } from "../js/science.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -32,4 +34,25 @@ for (const c of legacy.creatures) {
 delete legacy.science;
 ensureMind(legacy);
 checkWorld(legacy);
-console.log("Thronglets smoke tests passed: five live simulations, save/load migration, and legacy-save migration.");
+
+const researchWorld = ensureMind(seedWorld());
+const researcher = researchWorld.creatures[0];
+const colleague = researchWorld.creatures[1];
+ensureCognition(researcher);
+researcher.words.hello = { word: "mira", confidence: 0.9 };
+colleague.words.food = { word: "noka", confidence: 0.9 };
+cognitiveUnderstandLanguage(researcher, colleague, researchWorld);
+assert.ok(researcher.cognition.languageModel.understood > 0, "language comprehension records understood meanings");
+cognitiveCompareOptions(researcher, researchWorld, [
+  { kind: "forage", score: 50 }, { kind: "social", score: 42 }
+], { kind: "forage" });
+assert.equal(researcher.cognition.lastComparison.chosen, "forage", "counterfactual comparison records the selected option");
+for (let i = 0; i < 4; i++) cognitiveOutcome(researcher, researchWorld, "forage", 0.8);
+assert.ok(researcher.cognition.causalModel["forage|hungry"] || Object.keys(researcher.cognition.causalModel).length, "outcomes build evidence records");
+researcher.scholar.nextStudyAt = 0;
+studyCycle(researchWorld, researcher, 1);
+assert.ok(Array.isArray(researchWorld.science.projects), "shared research projects are initialised");
+assert.ok(researchWorld.science.projects.length > 0, "individual study contributes to a colony research project");
+assert.ok(researcher.cognition.autobiography && researcher.cognition.projects, "autobiography and self-directed projects are initialised");
+
+console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
