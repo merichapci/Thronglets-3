@@ -15,7 +15,8 @@ const BLUEPRINTS = {
  "field-robot": {structures:[["robot-factory",12.2,6.2]],robots:[{role:"gatherer",name:"Field worker"}]},
  "cleaner-bot": {structures:[["robot-cleaning-station",9.2,7.2]],robots:[{role:"cleaner",name:"Sanitation worker"}]},
  "research-drone": {structures:[["drone-dock",16.2,6.2]],robots:[{role:"researcher",name:"Research assistant"}]},
- "builder-bot": {structures:[["robot-workshop",14.2,5.2]],robots:[{role:"builder",name:"Construction worker"}]}
+ "builder-bot": {structures:[["robot-workshop",14.2,5.2]],robots:[{role:"builder",name:"Construction worker"}]},
+ "advanced-battery": {structures:[["advanced-storage",17.2,14.2]],effects:{energyEfficiency:0.12,researchBonus:0.04}}
 };
 export function ensureTechnologyWorld(w){
  w.technology ||= {installed:[],structures:[],effects:{},installations:0,automationTicks:0,farmTimer:0,researchTimer:0,robots:[],robotTimer:0,resources:{materials:0,foodCollected:0,cleanups:0,research:0,builds:0}};
