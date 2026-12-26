@@ -4,6 +4,7 @@ import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=8";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
 import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
+import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -207,6 +208,7 @@ export function stepWorld(w, dt, particles) {
   for (let i = w.splats.length - 1; i >= 0; i--) {
     const mark = w.splats[i];
     mark.age = (mark.age || 0) + dt;
+    mark.age += dt * (w.technology?.effects?.cleanupSpeed || 0);
     if (!mark.cleanupLogged && mark.age >= 4) {
       mark.cleanupLogged = true;
       colonyLog(w, `🧹 The Thronglets gathered around ${mark.name || "their friend"} and began the burial and cleanup.`);
@@ -230,6 +232,7 @@ export function stepWorld(w, dt, particles) {
   w.graves = w.graves.filter(grave => grave.age < 180);
   if (w.graves.length > 60) w.graves.splice(0, w.graves.length - 60);
   stepMind(w, dt, particles);
+  technologyCycle(w, dt);
   updateSettlements(w);
   // Food supply grows with the colony, but remains finite so good foraging matters.
   const foodCapacity = Math.min(50, 14 + Math.floor(Math.max(0, w.creatures.length - 38) / 3));
@@ -298,7 +301,7 @@ export function stepWorld(w, dt, particles) {
       }
       continue;
     }
-    c.energy = clamp(c.energy - dt * 0.17, 0, 100);
+    c.energy = clamp(c.energy - dt * Math.max(0.06, 0.17 - (w.technology?.effects?.energyEfficiency || 0)), 0, 100);
     if (c.energy < 18) { c.state = "sleep"; c.stateTimer = rand(10, 18); continue; }
 
     const dx = c.tx - c.x, dy = c.ty - c.y;
@@ -598,6 +601,7 @@ export function ensureMind(w) {
   ensureScience(w);
   ensureWorkshopWorld(w);
   ensureInventionWorld(w);
+  ensureTechnologyWorld(w);
   for (const c of w.creatures) {
     ensureWorkshopCreature(c);
     ensureInventor(c);
