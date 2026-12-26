@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=32";
+} from "./world.js?v=33";
 import { LESSONS } from "./science.js?v=8";
 import { drawWorld, project, unproject } from "./render.js?v=14";
 import { portraitSVG } from "./sprite.js?v=5";
@@ -387,6 +387,12 @@ function refreshLog() {
   const recentPrograms = (workshop.projects || []).slice(-4).reverse();
   $("language").innerHTML += `<h3>💻 Coding workshop</h3><p><strong>${workshop.projects.length} programs</strong> · ${workshop.programsRun} test runs · ${workshop.bugsFound} bugs found · ${workshop.bugsFixed} fixes · ${workshop.testsPassed} passing tests</p>`;
   $("language").innerHTML += recentPrograms.map(p => `<div class="workshop-project"><strong>${esc(p.creator)}: ${esc(p.title)}</strong><br>${esc(p.goal)}<br><pre>${esc(p.code)}</pre><small>${esc(p.status)} · ${p.versions.length} versions · ${p.tests.filter(t=>t.passed).length}/${p.tests.length} tests passed</small></div>`).join("") || "<p>The first little programs are waiting to be written.</p>";
+  const inventions = world.inventions || {library:[],projects:[],started:0,completed:0,prototypes:0,tests:0,failedTests:0,technologyLevel:0};
+  const recentInventions = (inventions.library || []).slice(-5).reverse();
+  $("language").innerHTML += `<h3>🛠 Invention & innovation</h3><p><strong>${inventions.completed} inventions</strong> · ${inventions.started} design projects · ${inventions.prototypes} prototypes · ${inventions.tests} test rounds · ${inventions.failedTests} failed first tests · technology era ${inventions.technologyLevel}</p>`;
+  $("language").innerHTML += recentInventions.map(x => `<div class="workshop-project"><strong>${esc(x.name)}</strong><br>${esc(x.field)} · Era ${x.era}<br>${esc(x.benefit)}<br><small>Invented by ${esc(x.inventedBy)} · team of ${x.team.length} · ${x.parts.map(esc).join(", ")}</small></div>`).join("") || "<p>The first invention is waiting for enough research to unlock its design.</p>";
+  const nextDesign = (window.__throngletInventions || []);
+  $("language").innerHTML += `<p>Inventors use the colony's accumulated research to unlock designs, assemble teams, test prototypes and revise failures. Their discoveries are saved with the colony.</p>`;
   $("language").innerHTML += `<p><strong>Independent discovery:</strong> ${science.discoveryCount || 0} · open questions: ${(science.openQuestions || []).length} · investigations: ${(science.experiments || []).length}</p><p><strong>Knowledge shared:</strong> ${science.teachingCount || 0} teaching exchanges · connected concepts: ${Object.keys(science.knowledgeGraph || {}).length}</p>`;
   $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Religious literacy:</strong> ${Object.values(science.library || {}).filter(item=>item.topic === "religion and worldviews").length} topics explored across history, sacred texts, traditions, practices and source evaluation</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
   $("log-list").innerHTML = (world.log || [])
