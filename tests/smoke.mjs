@@ -58,6 +58,12 @@ const religionLessons = LESSONS.filter(l => l.topic === "religion and worldviews
 assert.ok(religionLessons.length >= 30, "expanded religious literacy curriculum is available");
 for (const id of ["religion-quran","religion-hadith","religion-bible-library","religion-hindu-texts","religion-buddhist-history","religion-sikh-history","religion-indigenous-sources","religion-evidence"]) assert.ok(religionLessons.some(l=>l.id===id), "religious curriculum includes "+id);
 assert.ok(religionLessons.every(l=>l.question && l.test), "religion lessons include inquiry questions and activities");
+const techTopics = new Set(["computer science","programming","web engineering","software engineering","computer systems","computer hardware","networks","cybersecurity","robotics","engineering","artificial intelligence","machine learning","AI safety","AI organisations","AI research","computing infrastructure","technology ethics","technology futures"]);
+const techLessons = LESSONS.filter(l=>techTopics.has(l.topic));
+assert.ok(techLessons.length >= 45, "broad computing, engineering and AI curriculum is available");
+for (const id of ["coding-javascript","coding-git","coding-cpu","coding-networks","coding-security","coding-robotics","coding-ml","coding-neural","coding-transformers","coding-llms","coding-openai","coding-safety","coding-datacentres"]) assert.ok(techLessons.some(l=>l.id===id), "technology curriculum includes "+id);
+assert.ok(techLessons.every(l=>l.question && l.test && l.fact), "technology lessons include explanations, questions and investigations");
+
 const discoverer=researchWorld.creatures[0], learner=researchWorld.creatures[1];
 const ds=ensureDiscoverySystems(discoverer);
 ds.knowledge.cell={topic:"biology",mastery:3,evidence:3,title:"Cells"};
