@@ -783,9 +783,14 @@ function learnFromOutcome(c, reward) {
   const old=row[b.lastAction] || 0;
   const future=Object.values(b.q).reduce((best,r)=>Math.max(best,...Object.values(r||{})),0);
   row[b.lastAction]=old+0.22*(reward+0.72*future-old);
-  const stats=b.actionStats[b.lastAction] || (b.actionStats[b.lastAction]={success:0,tries:0,reward:0});
-  stats.tries++; stats.reward=stats.reward*0.8+reward*0.2;
+  const stats=b.actionStats[b.lastAction] || (b.actionStats[b.lastAction]={success:0,failures:0,tries:0,reward:0});
+  stats.tries++;
+  stats.reward=stats.reward*0.8+reward*0.2;
   if(reward>0.25) stats.success++;
+  else if(reward<0) stats.failures=(stats.failures||0)+1;
+  // A creature becomes more cautious about strategies that repeatedly fail,
+  // while keeping a small chance of trying them again later.
+  stats.confidence=(stats.success+1)/(stats.tries+2);
   // Repeated success crystallises a reusable skill, not just a higher action score.
   if(stats.success>=3) {
     const level=Math.min(5,1+Math.floor((stats.success-3)/4));
@@ -804,10 +809,34 @@ function planAutonomously(c, w) {
   const scores = [];
   const stateKey = brainState(c,w);
   const learnedValues = c.brain.q[stateKey] || {};
+  // Each Thronglet develops a persistent decision style from its own
+  // personality. It is a preference, not a fixed job or role.
+  c.brain.style ||= {
+    explorer: clamp((c.curiosity||50)/100 + (c.bravery||50)/250,0.2,1.5),
+    helper: clamp((c.kindness||50)/100 + (c.sociability||50)/300,0.2,1.5),
+    social: clamp((c.sociability||50)/100,0.2,1.5),
+    pioneer: clamp((c.bravery||50)/100 + (c.intelligence||50)/350,0.2,1.5),
+    homebody: clamp((c.trait==="Sleepy"||c.trait==="Gentle"?1.2:0.7) + (c.kindness||50)/400,0.2,1.5)
+  };
+  const style=c.brain.style;
+  const recent=c.brain.recentActions||[];
   const add = (kind, score, target, goal, state) => {
     const skill=(c.brain.skills[kind]||0)*2.8;
     const learned=(learnedValues[kind]||0)*8;
-    if (Number.isFinite(score) && target) scores.push({kind,score:score+learned+skill,target,goal,state});
+    const stats=c.brain.actionStats[kind]||{tries:0,reward:0,confidence:0.5};
+    // Curiosity gives uncertain actions a chance; bad outcomes lower their
+    // appeal without permanently banning experimentation.
+    const uncertainty=(c.curiosity||50)*0.10/Math.sqrt((stats.tries||0)+1);
+    const learnedPreference=(stats.reward||0)*7;
+    const recentRepeat=recent.slice(-3).filter(a=>a.action===kind).length;
+    const repetitionPenalty=recentRepeat*3.5;
+    const styleBonus=kind==="explore"?style.explorer*5
+      :kind==="migrate"?style.pioneer*7
+      :kind==="care"?style.helper*6
+      :kind==="social"?style.social*4
+      :kind==="home"?style.homebody*4:0;
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus-repetitionPenalty;
+    if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
     .sort((a,b) => Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
@@ -868,8 +897,18 @@ function planAutonomously(c, w) {
   if(c.energy<35) return false; // the core movement loop handles rest
   if(!scores.length) return false;
   scores.sort((a,b)=>b.score-a.score);
-  const chosen=Math.random()<Math.max(0.04,0.22-(c.brain.learned||0)*0.0005)
-    ? scores[Math.floor(Math.random()*scores.length)] : scores[0];
+  // Mostly choose the best current option, but occasionally sample a weaker
+  // alternative. This lets individuals discover new routines instead of
+  // converging forever on the same highest-scoring action.
+  const explorationRate=clamp(0.28-(c.brain.learned||0)*0.00035+(c.curiosity||50)/500,0.08,0.34);
+  let chosen=scores[0];
+  if(Math.random()<explorationRate){
+    const pool=scores.slice(0,Math.min(4,scores.length));
+    const weights=pool.map((item,index)=>Math.max(1,item.score-pool[pool.length-1].score+8)/(1+index*0.35));
+    const total=weights.reduce((sum,value)=>sum+value,0);
+    let pick=Math.random()*total;
+    for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<=0){chosen=pool[i];break;}}
+  }
   if(chosen.score<18) return false;
   goTo(c,chosen.target.x,chosen.target.y,chosen.state,chosen.goal);
   c.lastDecision=chosen.kind;
