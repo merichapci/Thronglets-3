@@ -3,6 +3,12 @@
 // lightweight counterfactual planning. This is simulated cognition, not sentience.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const distance=(a,b)=>Math.hypot((a.x||0)-(b.x||0),(a.y||0)-(b.y||0));
+function cognitionLog(w,text){
+  if(!w)return;
+  w.log ||= [];
+  w.log.unshift({t:Math.round(w.simTime||0),text});
+  if(w.log.length>60)w.log.length=60;
+}
 
 export function ensureCognition(c){
   c.cognition ||= {};
