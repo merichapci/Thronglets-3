@@ -77,6 +77,9 @@ cognitiveCompareOptions(researcher, researchWorld, [
   { kind: "forage", score: 50 }, { kind: "social", score: 42 }
 ], { kind: "forage" });
 assert.equal(researcher.cognition.lastComparison.chosen, "forage", "counterfactual comparison records the selected option");
+assert.ok(researcher.cognition.lastComparison.capacity>=2&&researcher.cognition.lastComparison.capacity<=5,"working memory limits the number of options compared");
+assert.ok(researcher.cognition.lastComparison.confidence>0&&researcher.cognition.lastComparison.confidence<1,"decision confidence remains calibrated rather than absolute");
+assert.ok(researcher.cognition.lastComparison.alternatives.every(a=>a.confidence>0&&a.confidence<=0.9),"each option carries uncertainty based on experience");
 for (let i = 0; i < 4; i++) cognitiveOutcome(researcher, researchWorld, "forage", 0.8);
 assert.ok(researcher.cognition.causalModel["forage|hungry"] || Object.keys(researcher.cognition.causalModel).length, "outcomes build evidence records");
 researcher.scholar.nextStudyAt = 0;
