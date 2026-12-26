@@ -109,12 +109,12 @@ studyCycle(partial, migrated, 1);
 
 
 // Safe toy-language interpreter and autonomous debugging loop.
-const safeRun=runToyProgram("SET total 0\\nREPEAT 4\\nADD total 2\\nEND\\nPRINT total");
+const safeRun=runToyProgram("SET total 0\nREPEAT 4\nADD total 2\nEND\nPRINT total");
 assert.equal(safeRun.ok,true,"safe toy-language program executes");
 assert.deepEqual(safeRun.output,["8"],"loop and arithmetic produce expected output");
 assert.equal(runToyProgram("PRINT window").ok,false,"unknown instructions cannot access browser globals");
-assert.equal(runToyProgram("SET x 1\\nREPEAT 999\\nADD x 1\\nEND").ok,false,"loop bounds are enforced");
-assert.equal(runToyProgram("SET x 1\\nREPEAT 2\\nADD x 1").ok,false,"unclosed blocks are rejected");
+assert.equal(runToyProgram("SET x 1\nREPEAT 999\nADD x 1\nEND").ok,false,"loop bounds are enforced");
+assert.equal(runToyProgram("SET x 1\nREPEAT 2\nADD x 1").ok,false,"unclosed blocks are rejected");
 const codingWorld=ensureMind(seedWorld());
 const coder=codingWorld.creatures[0];
 const firstProgram=workshopCycle(codingWorld,coder,1);
