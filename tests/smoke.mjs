@@ -73,6 +73,10 @@ const spaceLessons = LESSONS.filter(l=>spaceTopics.has(l.topic));
 assert.ok(spaceLessons.length >= 45, "broad space, planetary science and physics curriculum is available");
 for (const id of ["space-big-bang","space-solar-nebula","space-accretion","space-earth-formation","space-moon-origin","space-jupiter","space-exoplanets","space-black-holes","physics-newton","physics-relativity","physics-quantum","physics-orbits","space-formation-evidence"]) assert.ok(spaceLessons.some(l=>l.id===id), "space curriculum includes "+id);
 assert.ok(spaceLessons.every(l=>l.question && l.test && l.fact), "space lessons include explanations, questions and investigations");
+const advancedMath=LESSONS.filter(l=>l.topic==="mathematics");
+for(const id of ["math-pi","math-pi-circumference","math-pi-area","math-pi-radians","math-algebra-linear","math-algebra-expand","math-algebra-quadratic","math-algebra-simultaneous","math-algebra-functions"])assert.ok(advancedMath.some(l=>l.id===id),"advanced maths includes "+id);
+assert.ok(advancedMath.every(l=>l.question&&l.test&&l.fact),"mathematics lessons include explanations, questions and investigations");
+
 
 const discoverer=researchWorld.creatures[0], learner=researchWorld.creatures[1];
 const ds=ensureDiscoverySystems(discoverer);
