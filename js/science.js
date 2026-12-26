@@ -67,6 +67,32 @@ export const LESSONS=[
 
 ];
 
+
+const DISCOVERY_LINKS=[
+{topics:["biology","human biology"],name:"Cells and whole-body systems",question:"How do tiny living units support an entire organism?"},
+{topics:["biology","mathematics"],name:"Patterns in living populations",question:"Can mathematics describe changes in a population?"},
+{topics:["neuroscience","language and communication"],name:"Brains and communication",question:"How might nervous systems support learning?"},
+{topics:["ecology","biology"],name:"Living things and ecosystems",question:"How do changes in one population affect another?"},
+{topics:["physics","mathematics"],name:"Measuring motion and forces",question:"How can measurements help explain movement?"},
+{topics:["religion and worldviews","history"],name:"Beliefs in historical context",question:"How have historical settings shaped worldviews?"},
+{topics:["religion and worldviews","ethics"],name:"Belief, values and ethics",question:"How do traditions reason about responsibility?"}
+];
+export function ensureDiscoverySystems(c){const s=ensureScholar(c);s.discoveryQuestions||=[];s.discoveryJournal||=[];s.experiments||=[];s.specialisations||={};s.teaching||={lessons:0,learners:0};s.researchInterests||=[];return s;}
+export function ensureDiscoveryWorld(w){const x=ensureScience(w);x.knowledgeGraph||={};x.openQuestions||=[];x.experiments||=[];x.discoveryCount||=0;x.teachingCount||=0;return x;}
+function observeColony(w){const cs=w.creatures||[],h=cs.length?cs.reduce((n,c)=>n+(c.hunger||0),0)/cs.length:0;return{time:w.simTime||0,population:cs.length,food:(w.foods||[]).length,meanHunger:Number(h.toFixed(1)),settlements:(w.settlements||[]).length};}
+export function discoveryCycle(w,c){
+ const s=ensureDiscoverySystems(c),colony=ensureDiscoveryWorld(w),now=w.simTime||0;
+ const topics=[...new Set(Object.values(s.knowledge).filter(v=>(v.mastery||0)>0).map(v=>v.topic).filter(Boolean))];if(topics.length<2)return null;
+ for(const t of topics)s.specialisations[t]=(s.specialisations[t]||0)+1;
+ const link=DISCOVERY_LINKS.find(x=>x.topics.every(t=>topics.includes(t))&&!s.discoveryQuestions.some(q=>q.id===x.name));
+ if(link){const q={id:link.name,text:link.question,topics:link.topics.slice(),createdAt:now,status:"open",origin:"cross-topic connection"};s.discoveryQuestions.push(q);if(s.discoveryQuestions.length>12)s.discoveryQuestions.shift();if(!colony.openQuestions.some(v=>v.id===q.id))colony.openQuestions.push({...q,by:c.name});if(colony.openQuestions.length>60)colony.openQuestions.shift();colony.knowledgeGraph[link.name]={topics:link.topics.slice(),connections:link.topics.length,updatedAt:now};colony.discoveryCount++;if(c.journal){c.journal.push("I connected "+link.topics.join(" and ")+". A new question occurred to me: "+link.question);if(c.journal.length>35)c.journal.shift();}}
+ let e=s.experiments.find(v=>v.kind==="colony-observation"&&v.status==="collecting");
+ if(!e&&s.experiments.filter(v=>v.kind==="colony-observation").length<3){e={kind:"colony-observation",question:"How do food availability, population and average hunger change together?",hypothesis:"If food falls while population stays high, average hunger may rise.",samples:[],status:"collecting",createdAt:now};s.experiments.push(e);}
+ if(e&&e.status==="collecting"){e.samples.push(observeColony(w));if(e.samples.length>6)e.samples.shift();if(e.samples.length>=4){const a=e.samples[0],b=e.samples[e.samples.length-1];e.result={populationChange:b.population-a.population,foodChange:b.food-a.food,hungerChange:Number((b.meanHunger-a.meanHunger).toFixed(1)),observations:e.samples.length};e.status="reviewed";e.conclusion="These observations show changes occurring together, but do not prove that one caused another.";s.discoveryJournal.push({kind:"observation",title:"Colony conditions over time",result:e.result,time:now});colony.experiments.push({by:c.name,kind:e.kind,result:e.result,time:now});if(colony.experiments.length>80)colony.experiments.shift();}}
+ const best=Object.entries(s.specialisations).sort((a,b)=>b[1]-a[1])[0];if(best)s.researchInterests=[best[0]];return link||e||null;
+}
+export function teachPeer(w,teacher,learner){const ts=ensureDiscoverySystems(teacher),ls=ensureDiscoverySystems(learner);const known=Object.entries(ts.knowledge).filter(([id,v])=>(v.mastery||0)>=2&&(!ls.knowledge[id]||(ls.knowledge[id].mastery||0)<2));if(!known.length)return false;known.sort((a,b)=>(b[1].mastery||0)-(a[1].mastery||0));const[id,v]=known[0];ls.knowledge[id]={...v,mastery:Math.max(1,v.mastery-1),evidence:Math.max(1,Math.floor((v.evidence||1)*.5)),lastStudied:w.simTime||0,learnedFrom:teacher.id};ls.lastLesson=id;ls.teaching.lessons++;ts.teaching.learners++;ensureDiscoveryWorld(w).teachingCount++;if(learner.journal)learner.journal.push(teacher.name+" shared knowledge about "+(v.title||v.topic)+".");return true;}
+
 export function makeMathExercise(){
  const r=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
  const kind=["addition","subtraction","multiplication","division","fractions","algebra","geometry","sequence","mean"][r(0,8)];
@@ -99,7 +125,7 @@ export function ensureScience(w){
  return w.science;
 }
 export function studyCycle(w,c,dt){
- const s=ensureScholar(c),science=ensureScience(w),now=w.simTime||0;
+ const s=ensureDiscoverySystems(c),science=ensureDiscoveryWorld(w),now=w.simTime||0;
  if(now<(s.nextStudyAt||0))return;
  s.nextStudyAt=now+Math.max(28,82-(c.curiosity||50)*0.42);
  const available=LESSONS.filter(l=>!s.knowledge[l.id]||s.knowledge[l.id].mastery<3);
@@ -155,12 +181,12 @@ export function studyCycle(w,c,dt){
   science.discoveries.push({lesson:lesson.id,title:lesson.title,topic:lesson.topic,by:c.name,time:now});
   if(science.discoveries.length>24)science.discoveries.shift();
  }
- // Nearby peers can learn a known lesson through conversation, not instant omniscience.
+ // Build new questions by connecting learned subjects and observing colony conditions.\n discoveryCycle(w,c);\n // Nearby peers can learn a known lesson through conversation, not instant omniscience.
  const peer=w.creatures.filter(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<2.2)
   .filter(o=>!o.scholar?.knowledge?.[lesson.id]||o.scholar.knowledge[lesson.id].mastery<old.mastery);
  if(peer.length&&Math.random()<0.28){
   const other=peer[Math.floor(Math.random()*peer.length)],os=ensureScholar(other);
-  os.knowledge[lesson.id]={...old,mastery:Math.max(1,old.mastery-1),evidence:1,lastStudied:now};
+  os.knowledge[lesson.id]={...old,mastery:Math.max(1,old.mastery-1),evidence:1,lastStudied:now,learnedFrom:c.id};\n  ensureDiscoverySystems(other).teaching.lessons++;ensureDiscoverySystems(c).teaching.learners++;ensureDiscoveryWorld(w).teachingCount++;
   os.lastLesson=lesson.id;science.sharedLessons++;
  }
  if(lesson.topic==="mathematics"){
