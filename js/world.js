@@ -580,11 +580,13 @@ export function ensureMind(w) {
   if (!w.settlements) w.settlements = [];
   if (w.nextSettlementId === undefined) w.nextSettlementId = w.settlements.length + 1;
   if (w.deaths === undefined) w.deaths = 0;
+  w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   for (const c of w.creatures) {
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
     c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= []; c.brain.strategyGenes ||= {};
     if (c.griefTimer === undefined) c.griefTimer = 0;
     if (c.plan === undefined) c.plan = null;
+    c.caretakerBond ||= { familiarity: 0, bond: 0, visits: 0, routines: {}, lastReaction: "" };
     if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
     if (c.intelligence === undefined) {
@@ -1148,6 +1150,25 @@ function stepMind(w, dt, particles) {
       if (c.lastDecision === "care" || c.lastDecision === "social") c.kindness = clamp(c.kindness + 0.08, 5, 100);
     }
 
+
+    // Thronglets exchange caretaker memories with nearby friends over time.
+    c.caretakerShareTimer = (c.caretakerShareTimer || rand(18, 42)) - dt;
+    if (c.caretakerShareTimer <= 0 && (c.caretakerBond?.visits || 0) > 0) {
+      c.caretakerShareTimer = rand(35, 75);
+      const friend = w.creatures.find(o => o.id !== c.id && Math.hypot(o.x-c.x,o.y-c.y) < 2.4);
+      if (friend) {
+        friend.caretakerBond ||= { familiarity:0,bond:0,visits:0,routines:{},lastReaction:"" };
+        friend.caretakerBond.familiarity = clamp((friend.caretakerBond.familiarity || 0) + 0.35, 0, 100);
+        if ((c.caretakerBond.bond || 0) > (friend.caretakerBond.bond || 0)) {
+          friend.caretakerBond.routines ||= {};
+          for (const [kind,count] of Object.entries(c.caretakerBond.routines || {}))
+            friend.caretakerBond.routines[kind] = Math.max(friend.caretakerBond.routines[kind] || 0, Math.floor(count * 0.65));
+        }
+        if (Math.random() < 0.08) friend.thoughtText = "My friend remembers the caretaker. I am learning about them too.";
+        w.caretaker.discussions = (w.caretaker.discussions || 0) + 1;
+      }
+    }
+
     // Inner monologue / dreams.
     c.thoughtTimer -= dt;
     if (c.thoughtTimer <= 0) {
@@ -1288,8 +1309,65 @@ function socialMind(w, c, particles) {
 }
 
 /** Player interactions remembered with gratitude. */
+
+export function recordCaretakerVisit(w) {
+  ensureMind(w);
+  const care = w.caretaker;
+  care.visits = (care.visits || 0) + 1;
+  care.familiarity = clamp((care.familiarity || 0) + (care.visits < 3 ? 8 : 3.5), 0, 100);
+  care.lastVisitAt = Date.now();
+  const routines = Object.entries(care.routineCounts || {}).sort((a,b)=>b[1]-a[1]);
+  care.learnedRoutine = routines.length && routines[0][1] >= 3 ? routines[0][0] : care.learnedRoutine;
+  for (const c of w.creatures) {
+    const bond = c.caretakerBond ||= { familiarity:0, bond:0, visits:0, routines:{}, lastReaction:"" };
+    bond.visits = (bond.visits || 0) + 1;
+    bond.familiarity = clamp((bond.familiarity || 0) + 2.5 + (bond.bond || 0) * 0.025, 0, 100);
+    const closeness = clamp((bond.bond || 0) / 100, 0, 1);
+    const lonely = (c.feelings?.loneliness || 0) > 55;
+    const curious = (c.curiosity || 50) > 70;
+    const reaction = closeness > 0.55 ? "recognises a familiar friend"
+      : lonely ? "is especially glad you came back"
+      : curious ? "wonders what you will do today"
+      : "remembers the caretaker's return";
+    bond.lastReaction = reaction;
+    feel(c, "joy", 5 + closeness * 8);
+    feel(c, "gratitude", 3 + closeness * 5);
+    feel(c, "wonder", curious ? 5 : 2);
+    remember(c, "player", c.x, c.y, "the caretaker returned");
+    if (bond.visits === 1 || bond.visits % 4 === 0) journal(c, "The caretaker came back. I " + reaction + ".");
+    if (c.state !== "sleep" && (bond.visits === 1 || Math.random() < 0.12)) {
+      c.thoughtText = closeness > 0.55 ? "I know this familiar caretaker. They came back!"
+        : lonely ? "The caretaker came back. I was hoping to see them."
+        : "The caretaker is here again. What will happen today?";
+    }
+    const learned = Object.entries(bond.routines || {}).sort((a,b)=>b[1]-a[1])[0];
+    if (learned && learned[1] >= 3) {
+      c.caretakerExpectation = learned[0];
+      if (c.state !== "sleep" && learned[0] === "fed") c.goal = "wonder if the caretaker brought berries";
+      if (c.state !== "sleep" && learned[0] === "talked") c.goal = "hope to hear the caretaker speak";
+    }
+  }
+  if (care.visits === 1 || care.visits % 3 === 0) {
+    const routineText = care.learnedRoutine === "fed" ? "They often bring us berries."
+      : care.learnedRoutine === "petted" ? "They often come close to show affection."
+      : care.learnedRoutine === "talked" ? "They often speak with us."
+      : "We are learning what their visits mean.";
+    colonyLog(w, "👀 The whole colony noticed the caretaker return. " + routineText);
+  }
+  return care;
+}
+
 export function playerKindness(w, c, kind, particles) {
   ensureMind(w);
+  const action = kind.includes("feed") ? "fed" : kind.includes("pett") ? "petted" : kind.includes("talk") ? "talked" : "visited";
+  const care = w.caretaker;
+  care.routineCounts ||= {};
+  care.routineCounts[action] = (care.routineCounts[action] || 0) + 1;
+  const bond = c.caretakerBond ||= { familiarity:0, bond:0, visits:0, routines:{}, lastReaction:"" };
+  bond.routines ||= {};
+  bond.routines[action] = (bond.routines[action] || 0) + 1;
+  bond.bond = clamp((bond.bond || 0) + (action === "visited" ? 1 : 7), 0, 100);
+  bond.familiarity = clamp((bond.familiarity || 0) + 2, 0, 100);
   feel(c, "gratitude", 30); feel(c, "joy", 20); feel(c, "love", 6);
   feel(c, "sadness", -18); feel(c, "loneliness", -22);
   remember(c, "player", c.x, c.y, `the caretaker ${kind}`);
@@ -1306,6 +1384,10 @@ export function teachWord(w, c, rawWord, meaning) {
   if (!c.taughtByPlayer) c.taughtByPlayer = [];
   c.taughtByPlayer.push({ word, meaning: m });
   feel(c, "wonder", 22); feel(c, "pride", 16); feel(c, "gratitude", 26);
+  const bond = c.caretakerBond ||= { familiarity:0, bond:0, visits:0, routines:{}, lastReaction:"" };
+  bond.routines ||= {}; bond.routines.taught = (bond.routines.taught || 0) + 1;
+  bond.bond = clamp((bond.bond || 0) + 8, 0, 100);
+  if (w.caretaker) { w.caretaker.routineCounts ||= {}; w.caretaker.routineCounts.taught = (w.caretaker.routineCounts.taught || 0) + 1; }
   journal(c, `The caretaker taught me “${word}” — it means ${m}!`);
   colonyLog(w, `🎓 The caretaker taught ${c.name} “${word}” (${m}).`);
   c.bubble = `${word} (${m})!`;
