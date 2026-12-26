@@ -11,7 +11,7 @@ import { ensurePoliticsWorld, politicalCycle, politicalActionBias } from "./poli
 
 export const COLS = 22;
 export const ROWS = 22;
-export const POP_CAP = Infinity; // no design population cap — generations grow freely
+export const POP_CAP = 80; // protect the clearing from unmanageable crowding
 
 const TRAITS = ["Cheerful", "Curious", "Sleepy", "Brave", "Shy",
   "Playful", "Gentle", "Dreamy", "Bold", "Cuddly"];
