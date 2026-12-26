@@ -272,15 +272,20 @@ export function stepWorld(w, dt, particles) {
     const dx = c.tx - c.x, dy = c.ty - c.y;
     const dist = Math.hypot(dx, dy);
     if (dist < 0.22 && c.state !== "idle") {
+      let reward=-0.12;
       if (c.state === "eat") {
         const idx = w.foods.findIndex((f) => Math.hypot(f.x - c.x, f.y - c.y) < 0.6);
         if (idx >= 0) {
           w.foods.splice(idx, 1);
           c.hunger = clamp(c.hunger + 42, 0, 100);
-          c.bubble = "♥"; c.bubbleTimer = 1.6;
+          c.bubble = "♥"; c.bubbleTimer = 1.6; reward=1;
           if (particles) particles.push({ x: c.x, y: c.y, vy: -0.6, life: 1.2, glyph: "♥", color: "#ff7d9c" });
         }
-      }
+      } else if(c.state==="social") {
+        reward=w.creatures.some(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<1.8)?0.8:-0.18;
+      } else if(["explore","migrate"].includes(c.lastDecision)) reward=0.45;
+      else if(["care","learn"].includes(c.lastDecision)) reward=0.65;
+      learnFromOutcome(c,reward);
       c.state = "idle";
       c.stateTimer = rand(0.6, c.trait === "Sleepy" ? 5 : 3.2);
       continue;
@@ -532,6 +537,8 @@ export function ensureMind(w) {
   if (w.nextSettlementId === undefined) w.nextSettlementId = w.settlements.length + 1;
   if (w.deaths === undefined) w.deaths = 0;
   for (const c of w.creatures) {
+    c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
+    c.brain.q ||= {}; c.brain.learned ||= 0;
     if (c.griefTimer === undefined) c.griefTimer = 0;
     if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
@@ -737,10 +744,29 @@ function updateSettlements(w) {
 /** Autonomous utility-based cognition. This is a local simulation brain, not a cloud LLM:
  * each creature evaluates needs, relationships, remembered outcomes and personality,
  * then chooses a goal and adapts its behaviour over time. */
+// Persistent individual Q-learning brains: each creature learns which goals work.
+function brainState(c, w) {
+  const band = v => v < 30 ? 0 : v < 65 ? 1 : 2;
+  return [band(c.hunger), band(c.social), band(c.energy), localCrowd(w,c.x,c.y)>10?1:0].join("");
+}
+function learnFromOutcome(c, reward) {
+  const b=c.brain; if(!b || !b.lastState || !b.lastAction) return;
+  const row=b.q[b.lastState] || (b.q[b.lastState]={});
+  const old=row[b.lastAction] || 0;
+  const future=Object.values(b.q).reduce((best,r)=>Math.max(best,...Object.values(r||{})),0);
+  row[b.lastAction]=old+0.22*(reward+0.72*future-old);
+  b.learned=(b.learned||0)+1; b.lastReward=reward;
+  b.lastState=null; b.lastAction=null;
+}
+
 function planAutonomously(c, w) {
+  c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
+  c.brain.q ||= {};
   const scores = [];
+  const stateKey = brainState(c,w);
+  const learnedValues = c.brain.q[stateKey] || {};
   const add = (kind, score, target, goal, state) => {
-    if (Number.isFinite(score) && target) scores.push({kind,score,target,goal,state});
+    if (Number.isFinite(score) && target) scores.push({kind,score:score+(learnedValues[kind]||0)*8,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
     .sort((a,b) => Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
@@ -793,10 +819,12 @@ function planAutonomously(c, w) {
   if(c.energy<35) return false; // the core movement loop handles rest
   if(!scores.length) return false;
   scores.sort((a,b)=>b.score-a.score);
-  const chosen=scores[0];
+  const chosen=Math.random()<Math.max(0.04,0.22-(c.brain.learned||0)*0.0005)
+    ? scores[Math.floor(Math.random()*scores.length)] : scores[0];
   if(chosen.score<18) return false;
   goTo(c,chosen.target.x,chosen.target.y,chosen.state,chosen.goal);
   c.lastDecision=chosen.kind;
+  c.brain.lastState=stateKey; c.brain.lastAction=chosen.kind;
   c.planCount=(c.planCount||0)+1;
   c.planTimer=rand(4,8)*(120/(70+c.intelligence));
   if(chosen.kind==="migrate") {
