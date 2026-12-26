@@ -5,6 +5,7 @@ import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer,
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
+import { ensurePoliticsWorld, politicalCycle, politicalActionBias } from "../js/politics.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -280,3 +281,26 @@ advanceCivilisationHistory(historySave,1800);
 assert.equal(restoredHistory.year,beforeFraction,"fractional year time is retained without premature advancement");
 advanceCivilisationHistory(historySave,1800);
 assert.equal(restoredHistory.year,beforeFraction+1,"fractional historical time completes a year");
+
+
+const politicalWorld=ensureMind(seedWorld());
+const politicalState=ensurePoliticsWorld(politicalWorld);
+politicalWorld.creatures.forEach((c,i)=>{
+  c.politics={philosophyId:i<Math.ceil(politicalWorld.creatures.length/2)?"free-inquiry":"frontier",conviction:0.9};
+  c.cognition.intellectualHubris=1;
+});
+politicalWorld.inventions.library.push({id:"test-a"},{id:"test-b"},{id:"test-c"});
+politicalWorld.simTime=100;
+politicalState.nextAt=0;
+politicalState.nextCrisisAt=0;
+politicalCycle(politicalWorld,1);
+assert.ok(politicalState.factions.length>=2,"different philosophies organise into competing factions");
+assert.ok(politicalState.factions.every(f=>f.members>=2),"factions require more than one committed member");
+assert.ok(politicalState.crises.some(c=>c.type==="runaway-progress"&&c.status==="unresolved"),"technology can create a crisis beyond current collective capability");
+assert.ok(politicalState.crises[0].severity>0.35,"an unsolved crisis grows more severe");
+const frontierMember=politicalWorld.creatures.find(c=>c.politics.philosophyId==="frontier");
+assert.ok(politicalActionBias(frontierMember,"explore")>politicalActionBias(frontierMember,"care"),"philosophical beliefs influence autonomous choices");
+const politicsSave=JSON.parse(JSON.stringify(politicalWorld));
+assert.ok(ensurePoliticsWorld(politicsSave).factions.length>=2,"political factions persist through save migration");
+
+console.log("Political philosophy, faction formation and unresolved civilisation-crisis tests passed.");
