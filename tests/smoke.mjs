@@ -103,6 +103,18 @@ assert.ok(spaceLessons.every(l=>l.question && l.test && l.fact), "space lessons 
 const advancedMath=LESSONS.filter(l=>l.topic==="mathematics");
 for(const id of ["math-pi","math-pi-circumference","math-pi-area","math-pi-radians","math-algebra-linear","math-algebra-expand","math-algebra-quadratic","math-algebra-simultaneous","math-algebra-functions"])assert.ok(advancedMath.some(l=>l.id===id),"advanced maths includes "+id);
 assert.ok(advancedMath.every(l=>l.question&&l.test&&l.fact),"mathematics lessons include explanations, questions and investigations");
+const newLearningTopics=new Set(["medicine","history","ancient civilisations","geography","climate science","economics","ethics","philosophy","political systems","chemistry","engineering"]);
+for(const topic of newLearningTopics)assert.ok(LESSONS.some(l=>l.topic===topic),"new interdisciplinary curriculum includes "+topic);
+assert.ok(LESSONS.filter(l=>newLearningTopics.has(l.topic)).every(l=>l.fact&&l.question&&l.test),"new lessons include facts, inquiry questions and activities");
+const linkWorld=ensureMind(seedWorld()),linkResearcher=linkWorld.creatures[0];
+const linkScholar=ensureDiscoverySystems(linkResearcher);
+for(const [id,topic] of [["med","medicine"],["bio","biology"],["chem","chemistry"],["eng","engineering"],["phys","physics"]])linkScholar.knowledge[id]={topic,mastery:2,evidence:2,title:topic};
+const medicineLink=discoveryCycle(linkWorld,linkResearcher);
+assert.ok(medicineLink&&medicineLink.name==="Biology and medicine","biology and medicine knowledge creates a cross-disciplinary question");
+const energyLink=discoveryCycle(linkWorld,linkResearcher);
+assert.ok(energyLink&&energyLink.name==="Chemistry and engineering energy storage","chemistry, engineering and physics connect around energy storage");
+assert.ok(linkWorld.science.interdisciplinary.some(x=>x.id==="Chemistry and engineering energy storage"),"cross-subject discoveries persist in the colony knowledge graph");
+
 
 
 const discoverer=researchWorld.creatures[0], learner=researchWorld.creatures[1];
