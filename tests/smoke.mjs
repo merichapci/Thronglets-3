@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial, theoremCycle, derivativeExpr } from "../js/science.js";
+import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial, derivativeExpr } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
