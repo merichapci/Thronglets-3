@@ -5,7 +5,7 @@ import {
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
 } from "./world.js?v=34";
-import { LESSONS } from "./science.js?v=8";
+import { LESSONS } from "./science.js?v=9";
 import { drawWorld, project, unproject } from "./render.js?v=15";
 import { portraitSVG } from "./sprite.js?v=5";
 
