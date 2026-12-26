@@ -1,5 +1,6 @@
 import { ensureCognition, cognitiveCycle, cognitiveActionBias } from "./cognition.js?v=1";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
+import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -583,9 +584,11 @@ export function ensureMind(w) {
   if (w.nextSettlementId === undefined) w.nextSettlementId = w.settlements.length + 1;
   if (w.deaths === undefined) w.deaths = 0;
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
+  ensureScience(w);
   for (const c of w.creatures) {
     ensureCognition(c);
     ensureEmotion(c);
+    ensureScholar(c);
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
     c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= []; c.brain.strategyGenes ||= {};
     if (c.griefTimer === undefined) c.griefTimer = 0;
@@ -1110,6 +1113,7 @@ function stepMind(w, dt, particles) {
     const f = c.feelings;
     cognitiveCycle(c,w,dt);
     emotionalCycle(c,w,dt);
+    studyCycle(w,c,dt);
     // Feelings drift toward what life is actually like right now.
     f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
     if ((c.griefTimer || 0) > 0) c.griefTimer = Math.max(0, c.griefTimer - dt);
