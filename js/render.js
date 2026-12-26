@@ -1,6 +1,6 @@
 // Isometric renderer: checkered-green diamond clearing, royal-blue
 // zigzag river down the left, grey-blue rocks, round pixel trees.
-import { COLS, ROWS, BORDER_TREES, BORDER_ROCKS, riverCenter, isRiver, hash, clamp } from "./world.js?v=34";
+import { COLS, ROWS, BORDER_TREES, BORDER_ROCKS, riverCenter, isRiver, hash, clamp } from "./world.js?v=35";
 import { SPRITE_W, SPRITE_H, drawThrongletSprite } from "./sprite.js";
 
 export function project(v, x, y) {
@@ -254,6 +254,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
   for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
   for (const house of (w.houses||[])) ents.push({d:house.x+house.y,k:"house",o:house});
   for (const structure of (w.technology?.structures||[])) ents.push({d:structure.x+structure.y,k:"technology",o:structure});
+  for (const robot of (w.technology?.robots||[])) ents.push({d:robot.x+robot.y,k:"robot",o:robot});
   for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
   for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
@@ -262,6 +263,16 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
     if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
     else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
     else if (e.k === "house") { const p=project(v,e.o.x,e.o.y); drawHouse(ctx,p.sx,p.sy,unit*1.15,time,(w.creatures||[]).some(c=>c.insideHouseId===e.o.id)); }
+    else if (e.k === "robot") {
+      const p=project(v,e.o.x,e.o.y),scale=unit;
+      ctx.save();ctx.fillStyle="rgba(25,45,34,.25)";ctx.beginPath();ctx.ellipse(p.sx,p.sy+2*scale,7*scale,3*scale,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=e.o.role==="cleaner"?"#8fc8ad":e.o.role==="researcher"?"#8fb9e8":e.o.role==="builder"?"#d5a86c":"#aab7c2";
+      ctx.fillRect(p.sx-5*scale,p.sy-9*scale,10*scale,8*scale);
+      ctx.fillStyle="#263746";ctx.fillRect(p.sx-3*scale,p.sy-7*scale,2*scale,2*scale);ctx.fillRect(p.sx+1*scale,p.sy-7*scale,2*scale,2*scale);
+      ctx.strokeStyle="#526777";ctx.lineWidth=1.5*scale;ctx.strokeRect(p.sx-5*scale,p.sy-9*scale,10*scale,8*scale);
+      ctx.fillStyle="#f4df9a";ctx.fillRect(p.sx-1*scale,p.sy-12*scale,2*scale,3*scale);
+      ctx.restore();
+    }
     else if (e.k === "technology") {
       const p=project(v,e.o.x,e.o.y), scale=unit;
       ctx.save();ctx.fillStyle="rgba(25,45,34,.28)";
