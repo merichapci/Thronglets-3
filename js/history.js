@@ -114,7 +114,7 @@ function census(w, year) {
 export function advanceCivilisationHistory(w, elapsedSeconds) {
   const h = ensureCivilisationHistory(w);
   if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return h;
-  h.yearRemainder += elapsedSeconds / YEAR_SECONDS;
+  h.yearRemainder += Math.min(elapsedSeconds / YEAR_SECONDS, MAX_YEARS_PER_ADVANCE);
   let years = Math.min(MAX_YEARS_PER_ADVANCE, Math.floor(h.yearRemainder));
   if (!years) return h;
   h.yearRemainder -= years;
