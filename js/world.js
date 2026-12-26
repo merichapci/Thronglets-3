@@ -5,6 +5,7 @@ import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=12";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
 import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
 import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=3";
+import { ensurePoliticsWorld, politicalCycle, politicalActionBias } from "./politics.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -233,6 +234,7 @@ export function stepWorld(w, dt, particles) {
   if (w.graves.length > 60) w.graves.splice(0, w.graves.length - 60);
   stepMind(w, dt, particles);
   technologyCycle(w, dt);
+  politicalCycle(w, dt);
   updateSettlements(w);
   // Food supply grows with the colony, but remains finite so good foraging matters.
   const foodCapacity = Math.min(50, 14 + Math.floor(Math.max(0, w.creatures.length - 38) / 3));
@@ -602,6 +604,7 @@ export function ensureMind(w) {
   ensureWorkshopWorld(w);
   ensureInventionWorld(w);
   ensureTechnologyWorld(w);
+  ensurePoliticsWorld(w);
   for (const c of w.creatures) {
     ensureWorkshopCreature(c);
     ensureInventor(c);
@@ -1025,7 +1028,8 @@ function planReason(c, kind) {
     const planBonus=c.plan && c.plan.kind===kind && c.plan.status!=="complete" ? 13 : 0;
     const cognitiveBias=cognitiveActionBias(c,kind);
     const evolutionBias=evolutionActionBias(c,kind);
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus+cognitiveBias+evolutionBias-repetitionPenalty;
+    const politicalBias=politicalActionBias(c,kind);
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus+cognitiveBias+evolutionBias+politicalBias-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
