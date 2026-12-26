@@ -71,7 +71,19 @@ export function cognitiveCycle(c,w,dt){
   const known=m.worldModel.cells[cell]||(m.worldModel.cells[cell]={visits:0,foodSeen:0,peopleSeen:0,lastSeen:0});
   known.visits++;known.peopleSeen=nearby.length;known.lastSeen=w.simTime||0;
   const food=w.foods.filter(f=>distance(c,f)<5).length;
-  if(food){known.foodSeen=known.foodSeen*0.7+food*0.3;belief(m,"food-near-"+cell,"Food sometimes appears around this part of the clearing.",0.35);}
+  const trees=(w.placed||[]).filter(o=>o.kind==="tree"&&distance(c,o)<5).length;
+  const rocks=(w.placed||[]).filter(o=>o.kind==="rock"&&distance(c,o)<5).length;
+  const houses=(w.houses||[]).filter(o=>distance(c,o)<5).length;
+  const oldFood=known.foodSeen||0,oldPeople=known.peopleSeen||0;
+  known.foodSeen=known.foodSeen*0.7+food*0.3;
+  known.treesSeen=(known.treesSeen||0)*0.7+trees*0.3;
+  known.rocksSeen=(known.rocksSeen||0)*0.7+rocks*0.3;
+  known.housesSeen=houses;
+  const changes=[];
+  if(Math.abs(food-oldFood)>0.5)changes.push({thing:"food",change:food-oldFood});
+  if(nearby.length!==oldPeople)changes.push({thing:"neighbours",change:nearby.length-oldPeople});
+  if(changes.length){m.worldModel.transitions.push({time:w.simTime||0,cell,changes});if(m.worldModel.transitions.length>40)m.worldModel.transitions.shift();}
+  if(food)belief(m,"food-near-"+cell,"Food sometimes appears around this part of the clearing.",0.35);
   if(nearby.length)belief(m,"company-near-"+cell,"Other Thronglets often gather around here.",0.22);
   m.worldModel.lastObservation=w.simTime||0;
   const friend=nearby.sort((a,b)=>(c.friends?.[b.id]||0)-(c.friends?.[a.id]||0))[0];
@@ -158,6 +170,7 @@ export function cognitiveOutcome(c,w,kind,reward){
 
 export function cognitiveUnderstandLanguage(c,other,w){
   const m=ensureCognition(c);
+  c.words ||= {};
   const known=Object.entries(other.words||{}).filter(([meaning,entry])=>entry&&entry.word&&entry.confidence>0.35);
   if(!known.length)return;
   const [meaning,entry]=known[Math.floor(Math.random()*known.length)];
