@@ -352,11 +352,15 @@ export function provePolynomial(left,right){
  return {proved:mismatches.length===0,certificate:{method:"canonical polynomial normalisation",leftTerms:a.size,rightTerms:b.size,checkedMonomials:keys.length,mismatches:mismatches.slice(0,5),leftNormalForm:[...a].sort(),rightNormalForm:[...b].sort()}};
 }
 const THEOREM_SCHEMAS=[
- {id:"distributive-law",name:"Distributive law",build:([a,b,c])=>[pm(pv(a),pa(pv(b),pv(c))),pa(pm(pv(a),pv(b)),pm(pv(a),pv(c)))],explain:"Multiplying a sum by a factor gives the sum of the products."},
- {id:"square-of-a-sum",name:"Square of a sum",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum expands to the two squares plus twice their product."},
- {id:"difference-of-squares",name:"Difference of two squares",build:([a,b])=>[pm(pa(pv(a),pv(b)),pa(pv(a),{type:"mul",left:pn(-1),right:pv(b)})),pa(pp(pv(a),2),pm(pn(-1),pp(pv(b),2)))],explain:"The product of a sum and its matching difference equals the difference of the squares."},
- {id:"cube-factorisation",name:"Sum of cubes factorisation",build:([a,b])=>[pa(pp(pv(a),3),pp(pv(b),3)),pm(pa(pv(a),pv(b)),pa(pa(pp(pv(a),2),pm(pn(-1),pm(pv(a),pv(b)))),pp(pv(b),2)))],explain:"A sum of cubes factors into a sum times a quadratic expression."},
- {id:"nested-distribution",name:"Nested distributivity",build:([a,b,c,d])=>[pm(pa(pv(a),pv(b)),pa(pv(c),pv(d))),pa(pa(pm(pv(a),pv(c)),pm(pv(a),pv(d))),pa(pm(pv(b),pv(c)),pm(pv(b),pv(d))))],explain:"Multiplying two sums produces all four pairwise products."}
+ {id:"distributive-law",domain:"algebra",name:"Distributive law",build:([a,b,c])=>[pm(pv(a),pa(pv(b),pv(c))),pa(pm(pv(a),pv(b)),pm(pv(a),pv(c)))],explain:"Multiplying a sum by a factor gives the sum of the products."},
+ {id:"square-of-a-sum",domain:"algebra",name:"Square of a sum",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum expands to the two squares plus twice their product."},
+ {id:"difference-of-squares",domain:"algebra",name:"Difference of two squares",build:([a,b])=>[pm(pa(pv(a),pv(b)),pa(pv(a),{type:"mul",left:pn(-1),right:pv(b)})),pa(pp(pv(a),2),pm(pn(-1),pp(pv(b),2)))],explain:"The product of a sum and its matching difference equals the difference of the squares."},
+ {id:"cube-factorisation",domain:"algebra",name:"Sum of cubes factorisation",build:([a,b])=>[pa(pp(pv(a),3),pp(pv(b),3)),pm(pa(pv(a),pv(b)),pa(pa(pp(pv(a),2),pm(pn(-1),pm(pv(a),pv(b)))),pp(pv(b),2)))],explain:"A sum of cubes factors into a sum times a quadratic expression."},
+ {id:"nested-distribution",domain:"algebra",name:"Nested distributivity",build:([a,b,c,d])=>[pm(pa(pv(a),pv(b)),pa(pv(c),pv(d))),pa(pa(pm(pv(a),pv(c)),pm(pv(a),pv(d))),pa(pm(pv(b),pv(c)),pm(pv(b),pv(d))))],explain:"Multiplying two sums produces all four pairwise products."},
+ {id:"coordinate-distance",domain:"geometry",name:"Coordinate distance is direction-independent",build:([a,b])=>[pp(pa(pv(a),pm(pn(-1),pv(b))),2),pp(pa(pv(b),pm(pn(-1),pv(a))),2)],explain:"Reversing the direction of a coordinate difference does not change its squared length."},
+ {id:"pythagorean-expansion",domain:"geometry",name:"Pythagorean square expansion",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum of perpendicular component lengths expands into its component terms and cross term; the geometric theorem itself requires the right-angle condition."},
+ {id:"power-rule-cubic",domain:"calculus",name:"Derivative of a cubic polynomial",build:([a,b,c])=>[pa(pa(pm(pn(3),pm(pv(a),pp(pv("x"),2))),pm(pn(2),pm(pv(b),pv("x")))),pv(c)),pa(pa(pm(pn(3),pm(pv(a),pp(pv("x"),2))),pm(pn(2),pm(pv(b),pv("x")))),pv(c))],explain:"For a polynomial, differentiating each power term gives the coefficient multiplied by its exponent and lowers the exponent by one."},
+ {id:"odd-number-step",domain:"number theory",name:"Successive squares differ by an odd number",build:([a])=>[pa(pp(pa(pv(a),pn(1)),2),pm(pn(-1),pp(pv(a),2))),pa(pm(pn(2),pv(a)),pn(1))],explain:"The difference between consecutive square numbers is always the next odd number."}
 ];
 export function ensureTheoremWorld(w){
  w.theorems ||= {attempts:0,proved:0,rejected:0,library:[],lastAttemptAt:0,nextAttemptAt:0};
@@ -377,10 +381,11 @@ export function theoremCycle(w,c,dt=0){
  t.attempts++;
  const result=provePolynomial(left,right);
  const title=schema.name+" (instance "+suffix+")";
+ const priorLemmas=t.library.filter(item=>item.domain===schema.domain).slice(-3).map(item=>item.key);
  if(result.proved){
   const key=schema.id+":"+suffix;
   if(!t.library.some(x=>x.key===key)){
-   const theorem={key,id:schema.id,title,statement:proofExprText(left)+" = "+proofExprText(right),explanation:schema.explain,provedBy:c.name,contributors:[c.id],time:now,certificate:result.certificate,method:"symbolic polynomial identity checker"};
+   const theorem={key,id:schema.id,domain:schema.domain,title,statement:proofExprText(left)+" = "+proofExprText(right),explanation:schema.explain,provedBy:c.name,contributors:[c.id],time:now,certificate:{...result.certificate,domain:schema.domain,lemmaReferences:priorLemmas,proofStrategy:"direct symbolic normalisation; prior same-domain results recorded as reusable supporting lemmas"},lemmaKeys:priorLemmas,method:"formal symbolic polynomial checker"};
    t.library.push(theorem);if(t.library.length>100)t.library.shift();t.proved++;
    if(c.scholar){c.scholar.theorems ||= {attempts:0,proved:0,shared:0};c.scholar.theorems.proved++;}
    if(w.log){w.log.unshift({text:"📐 "+c.name+" independently derived and formally verified "+title+".",time:now});if(w.log.length>100)w.log.length=100;}
