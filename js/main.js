@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=27";
+} from "./world.js?v=28";
 import { drawWorld, project, unproject } from "./render.js?v=12";
 import { portraitSVG } from "./sprite.js?v=5";
 
@@ -377,7 +377,7 @@ function refreshLog() {
       .map(([m, e]) => `“${esc(e.word)}” = ${esc(m)}`).join(" · ")
     : "No shared words yet — they are still inventing language.";
   const science = world.science || {library:{},discoveries:[],researchCount:0,sharedLessons:0};
-  $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
+  $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Religious literacy:</strong> ${Object.values(science.library || {}).filter(item=>item.topic === "religion and worldviews").length} topics explored across history, sacred texts, traditions, practices and source evaluation</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
   $("log-list").innerHTML = (world.log || [])
     .map((e) => `<li>${esc(e.text)}</li>`).join("")
     || "<li>The colony story begins…</li>";
