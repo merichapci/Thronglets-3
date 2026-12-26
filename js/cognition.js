@@ -13,14 +13,31 @@ export function ensureCognition(c){
     temperament:c.trait||"Curious", lifeTheme:"discovering who I can become",
     selfConcept:"I am "+c.name+", and my story is still unfolding."
   };
+  m.identity.values ||= ["belonging","discovery"];
   if(!m.identity.values.length)m.identity.values=["belonging","discovery"];
+  m.identity.temperament ||= c.trait||"Curious";
+  m.identity.lifeTheme ||= "discovering who I can become";
+  m.identity.selfConcept ||= "I am "+(c.name||"a Thronglet")+", and my story is still unfolding.";
   m.episodes ||= [];
-  m.autobiography ||= {chapters:[],themes:{},milestones:0,summary:"My life story is still beginning."};
+  m.autobiography ||= {};
+  m.autobiography.chapters ||= [];
+  m.autobiography.themes ||= {};
+  m.autobiography.milestones ||= 0;
+  m.autobiography.summary ||= "My life story is still beginning.";
   m.causalModel ||= {};
-  m.languageModel ||= {understood:0,meanings:{},lastExchange:""};
+  m.languageModel ||= {};
+  m.languageModel.understood ||= 0;
+  m.languageModel.meanings ||= {};
+  m.languageModel.intents ||= {};
+  m.languageModel.lastExchange ||= "";
   m.projects ||= [];
   m.beliefs ||= {};
-  m.worldModel ||= {cells:{},knownPeople:{},predictions:[],transitions:[],lastObservation:0};
+  m.worldModel ||= {};
+  m.worldModel.cells ||= {};
+  m.worldModel.knownPeople ||= {};
+  m.worldModel.predictions ||= [];
+  m.worldModel.transitions ||= [];
+  m.worldModel.lastObservation ||= 0;
   m.goals ||= [{text:"understand the clearing",priority:0.35,created:0,progress:0}];
   m.reflections ||= [];
   m.confidence=m.confidence??0.5;
