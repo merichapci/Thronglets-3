@@ -51,7 +51,7 @@ export function ensureTechnologyWorld(w){
    if(robot.work>=20){robot.work-=20;t.resources.research++;robot.cycles++;for(const c of (w.creatures||[])){if(c.scholar&&Number.isFinite(c.scholar.nextStudyAt))c.scholar.nextStudyAt=Math.max(w.simTime||0,c.scholar.nextStudyAt-2);}}
   } else if(robot.role==="builder"){
    robot.task="constructing";robot.work+=dt;robot.tx=13+Math.sin((w.simTime||0)*0.08)*1.5;robot.ty=7+Math.cos((w.simTime||0)*0.08)*1.5;
-   if(robot.work>=45){robot.work-=45;t.resources.builds++;t.resources.materials=Math.max(0,t.resources.materials-1);robot.cycles++;if(t.resources.materials>=2){t.structures.push({id:"robot-built-"+t.resources.builds,kind:"robot-built",x:8+Math.random()*8,y:7+Math.random()*8});}}
+   if(robot.work>=45){robot.work-=45;if(t.resources.materials>=2){t.resources.materials-=2;t.resources.builds++;robot.cycles++;t.structures.push({id:"robot-built-"+t.resources.builds,kind:"robot-built",x:8+Math.random()*8,y:7+Math.random()*8});}}
   }
   const dx=robot.tx-robot.x,dy=robot.ty-robot.y,d=Math.hypot(dx,dy);
   if(d>0.05){const move=Math.min(d,dt*0.8);robot.x+=dx/d*move;robot.y+=dy/d*move;}
