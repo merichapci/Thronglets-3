@@ -346,7 +346,7 @@ function proofPoly(expr){
 }
 const pv=name=>({type:"var",name}), pn=value=>({type:"num",value}), pa=(left,right)=>({type:"add",left,right}), pm=(left,right)=>({type:"mul",left,right}), pp=(base,power)=>({type:"pow",base,power});
 function proofExprText(e){if(e.type==="var"||e.type==="num")return String(e.name??e.value);if(e.type==="pow")return "("+proofExprText(e.base)+")^"+e.power;return "("+proofExprText(e.left)+(e.type==="add"?" + ":" × ")+proofExprText(e.right)+")";}
-function provePolynomial(left,right){
+export function provePolynomial(left,right){
  const a=proofPoly(left),b=proofPoly(right),keys=[...new Set([...a.keys(),...b.keys()])].sort();
  const mismatches=keys.filter(k=>Math.abs((a.get(k)||0)-(b.get(k)||0))>1e-9);
  return {proved:mismatches.length===0,certificate:{method:"canonical polynomial normalisation",leftTerms:a.size,rightTerms:b.size,checkedMonomials:keys.length,mismatches:mismatches.slice(0,5),leftNormalForm:[...a].sort(),rightNormalForm:[...b].sort()}};
