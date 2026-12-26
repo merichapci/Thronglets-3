@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle, LESSONS } from "../js/science.js";
+import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer } from "../js/science.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -58,6 +58,18 @@ const religionLessons = LESSONS.filter(l => l.topic === "religion and worldviews
 assert.ok(religionLessons.length >= 30, "expanded religious literacy curriculum is available");
 for (const id of ["religion-quran","religion-hadith","religion-bible-library","religion-hindu-texts","religion-buddhist-history","religion-sikh-history","religion-indigenous-sources","religion-evidence"]) assert.ok(religionLessons.some(l=>l.id===id), "religious curriculum includes "+id);
 assert.ok(religionLessons.every(l=>l.question && l.test), "religion lessons include inquiry questions and activities");
+const discoverer=researchWorld.creatures[0], learner=researchWorld.creatures[1];
+const ds=ensureDiscoverySystems(discoverer);
+ds.knowledge.cell={topic:"biology",mastery:3,evidence:3,title:"Cells"};
+ds.knowledge.organs={topic:"human biology",mastery:2,evidence:2,title:"Organs"};
+ds.knowledge.dna={topic:"biology",mastery:2,evidence:2,title:"DNA"};
+discoveryCycle(researchWorld,discoverer);
+assert.ok(ds.discoveryQuestions.length>0,"cross-topic learning generates new research questions");
+assert.ok(ds.experiments.length>0,"curiosity starts an observation experiment");
+assert.ok(teachPeer(researchWorld,discoverer,learner),"a knowledgeable Thronglet can teach another");
+assert.ok(ensureDiscoverySystems(learner).knowledge.cell,"peer teaching transfers learned knowledge");
+assert.ok(researchWorld.science.knowledgeGraph,"colony knowledge graph is initialised");
+
 
 // Older saves can contain partially-created mind objects from earlier releases.
 const partial = seedWorld();
