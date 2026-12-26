@@ -70,11 +70,16 @@ function belief(m,key,statement,evidence){
   old.statement=statement;
   m.beliefs[key]=old;
 }
-function recall(m){
+function recall(m,now=0,capacity=5){
   const eps=m.episodes;
   if(!eps.length)return null;
-  return eps.reduce((best,e)=> {
-    const score=e.importance+(e.recall||0)*0.04+(e.time||0)*0.00001;
+  // Attention is limited: recent, meaningful experiences compete for recall.
+  // Old memories fade unless they were emotionally important or revisited.
+  return eps.slice(-Math.max(8,capacity*8)).reduce((best,e)=>{
+    const age=Math.max(0,now-(e.time||0));
+    const freshness=Math.exp(-age/(180+capacity*45));
+    const salience=clamp((e.importance||0.2)+(e.recall||0)*0.06,0.05,1);
+    const score=salience*(0.22+0.78*freshness)+Math.min(0.12,(e.recall||0)*0.01);
     return !best||score>best.score?{e,score}:best;
   },null)?.e;
 }
@@ -134,7 +139,7 @@ export function cognitiveCycle(c,w,dt){
   }
   // Generate an inner thought by combining present needs, a remembered episode,
   // a belief and an unresolved long-term curiosity.
-  const memory=recall(m);
+  const memory=recall(m,w.simTime||0,2+Math.floor((c.intelligence||50)/25));
   const beliefs=Object.values(m.beliefs).sort((a,b)=>b.confidence-a.confidence);
   const beliefLine=beliefs[0]?.statement;
   if(c.hunger<28)m.innerThought="I should find food. "+(beliefLine||"I need to think where to look.");
@@ -143,7 +148,7 @@ export function cognitiveCycle(c,w,dt){
   else if(memory&&Math.random()<0.55)m.innerThought="I remember when "+memory.detail.toLowerCase()+" I wonder what that means for what I do next.";
   else if(beliefLine)m.innerThought=beliefLine+" I should keep observing to see whether I am right.";
   else m.innerThought="There is more to this clearing than I understand. I want to find out.";
-  m.confidence=clamp(0.35+Math.min(0.45,recent.length*0.025),0.2,0.9);
+  m.confidence=clamp(0.28+(c.intelligence||50)/250+Math.min(0.18,recent.length*0.012),0.2,0.82);
   m.reflections.push({time:w.simTime||0,text:m.innerThought});
   if(m.reflections.length>32)m.reflections.shift();
   if(m.projects.filter(p=>p.status==="active").length<2&&c.curiosity>52&&Math.random()<0.12){
@@ -158,14 +163,26 @@ export function cognitiveCycle(c,w,dt){
 }
 export function cognitiveCompareOptions(c,w,options,chosen){
   const m=ensureCognition(c);
-  const alternatives=options.slice(0,4).map(o=>{
+  const intelligence=clamp((c.intelligence||50)/100,0.2,1);
+  // A limited working-memory window: smarter individuals can compare more
+  // alternatives, but nobody evaluates the entire world perfectly.
+  const capacity=2+Math.floor(intelligence*3);
+  const visible=options.slice(0,capacity);
+  const maxScore=Math.max(1,...visible.map(o=>Math.max(0,o.score||0)));
+  const alternatives=visible.map(o=>{
     const stats=c.brain?.actionStats?.[o.kind]||{tries:0,reward:0,confidence:0.5};
     const need=o.kind==="forage"?(100-c.hunger)/100:o.kind==="house"?(100-c.energy)/100:o.kind==="social"?(100-c.social)/100:0.35;
-    return {kind:o.kind,estimatedValue:+(o.score/100+need*0.35+(stats.reward||0)*0.25).toFixed(3),experience:stats.tries||0};
+    const experience=stats.tries||0;
+    const learned=clamp((stats.reward||0)*0.18,-0.12,0.12);
+    const uncertainty=(1-(stats.confidence??0.5))*0.12/(1+experience*0.15);
+    const estimate=(o.score||0)/maxScore*0.62+need*0.2+learned+uncertainty;
+    return {kind:o.kind,estimatedValue:+clamp(estimate,0,1).toFixed(3),experience,
+      confidence:+clamp(0.25+experience*0.07+(stats.confidence??0.5)*0.25,0.2,0.9).toFixed(2)};
   });
-  m.lastComparison={time:w.simTime||0,chosen:chosen.kind,alternatives};
+  m.lastComparison={time:w.simTime||0,chosen:chosen.kind,alternatives,
+    capacity,confidence:+clamp(0.35+intelligence*0.35+Math.min(0.2,(m.episodes.length)*0.01),0.25,0.9).toFixed(2)};
   m.worldModel.predictions ||= [];
-  m.worldModel.predictions.push({time:w.simTime||0,chosen:chosen.kind,alternatives:alternatives.map(a=>({kind:a.kind,value:a.estimatedValue}))});
+  m.worldModel.predictions.push({time:w.simTime||0,chosen:chosen.kind,alternatives:alternatives.map(a=>({kind:a.kind,value:a.estimatedValue,confidence:a.confidence}))});
   if(m.worldModel.predictions.length>24)m.worldModel.predictions.shift();
   return m.lastComparison;
 }
