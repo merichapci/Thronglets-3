@@ -3,6 +3,7 @@ import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome 
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=8";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
+import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -596,8 +597,10 @@ export function ensureMind(w) {
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   ensureScience(w);
   ensureWorkshopWorld(w);
+  ensureInventionWorld(w);
   for (const c of w.creatures) {
     ensureWorkshopCreature(c);
+    ensureInventor(c);
     c.feelings ||= {joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0};
     for (const [key,value] of Object.entries({joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0})) {
       if (!Number.isFinite(c.feelings[key])) c.feelings[key]=value;
@@ -1159,6 +1162,7 @@ function stepMind(w, dt, particles) {
     emotionalCycle(c,w,dt);
     studyCycle(w,c,dt);
     workshopCycle(w,c,dt);
+    inventionCycle(w,c,dt);
     // Feelings drift toward what life is actually like right now.
     f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
     if ((c.griefTimer || 0) > 0) c.griefTimer = Math.max(0, c.griefTimer - dt);
