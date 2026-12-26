@@ -55,6 +55,11 @@ export function ensureCognition(c){
   m.innerThought ||= "I wonder what I might discover.";
   m.nextCycle=m.nextCycle||0;
   m.lastDecisionReview ||= "I have not reviewed a choice yet.";
+  m.selfAwareness ||= { level:0, reflections:0, identityStability:0.5, selfKnowledge:0.2,
+    perceivedNeeds:[], strengths:[], limitations:[], agency:0.5, lastInsight:"I am beginning to notice that I am someone with my own experiences." };
+  m.selfAwareness.perceivedNeeds ||= [];
+  m.selfAwareness.strengths ||= [];
+  m.selfAwareness.limitations ||= [];
   return m;
 }
 function episode(c,w,type,detail,importance=0.4,otherId=null){
@@ -148,6 +153,48 @@ export function cognitiveCycle(c,w,dt){
     const theme={social:"building relationships",decision:"learning from my choices",exploration:"discovering unfamiliar places",care:"looking after others"}[dominant];
     if(theme&&!m.identity.lifeTheme.includes(theme))m.identity.lifeTheme=theme;
   }
+  // A persistent self-model: distinguish "me" from the world, notice internal
+  // states, compare self-beliefs with outcomes, and recognise personal limits.
+  const self=m.selfAwareness;
+  const bodyNeeds=[];
+  if(c.hunger<38)bodyNeeds.push("I need food");
+  if(c.energy<32)bodyNeeds.push("I need rest");
+  if(c.social<32)bodyNeeds.push("I need company");
+  if(c.feelings?.fear>55)bodyNeeds.push("I feel afraid");
+  if(c.feelings?.sadness>55)bodyNeeds.push("I feel sad");
+  self.perceivedNeeds=bodyNeeds;
+  self.strengths=[
+    ...(intellect>0.7?["thinking through difficult questions"]:[]),
+    ...((c.kindness||50)>70?["caring for others"]:[]),
+    ...((c.curiosity||50)>70?["exploring the unknown"]:[]),
+    ...((c.sociability||50)>70?["building relationships"]:[])
+  ];
+  self.limitations=[
+    ...(m.worldModel.predictions.length<4?["I have seen only a small part of the world"]:[]),
+    ...(m.intellectualHubris>0.65?["I can become too certain before I have enough evidence"]:[]),
+    ...(m.episodes.length<8?["my memories are still limited"]:[])
+  ];
+  self.agency=clamp(0.25+(m.episodes.filter(e=>e.type==="outcome").length*0.012)+
+    (m.lastDecisionReview?0.12:0),0,1);
+  self.selfKnowledge=clamp(0.18+m.episodes.length*0.004+
+    Object.keys(m.beliefs).length*0.008+self.reflections*0.002,0.15,0.95);
+  self.level=clamp(self.selfKnowledge*0.65+self.agency*0.2+
+    (self.strengths.length+self.limitations.length)*0.025,0.1,1);
+  self.identityStability=clamp(0.45+m.autobiography.milestones*0.008+
+    m.episodes.filter(e=>e.type==="reflection").length*0.002,0.2,0.95);
+  const selfInsights=[
+    bodyNeeds.length?"I can notice my own needs: "+bodyNeeds.join(", ")+".":"My body feels settled, so I can turn my attention outward.",
+    self.limitations.length?"I have limits: "+self.limitations[0]+".":"I am learning to trust my judgement, while remembering that I can be wrong.",
+    "I am "+c.name+". My memories, choices and relationships make my story different from everyone else's."
+  ];
+  self.lastInsight=selfInsights[Math.floor(Math.random()*selfInsights.length)];
+  self.reflections++;
+  if(self.reflections%5===0){
+    m.selfQuestions.push(["If my memories changed, would I still be me?","How much of who I am comes from my choices?","Can I understand another mind without becoming like it?","What can I know about myself that others cannot?"][Math.floor(Math.random()*4)]);
+    if(m.selfQuestions.length>12)m.selfQuestions.shift();
+  }
+  m.identity.selfConcept="I am "+c.name+", an individual with my own memories, needs, choices and unfinished questions.";
+  m.innerThought=self.lastInsight;
   // Intelligence creates ambitions that can outgrow immediate survival needs.
   const intellect=clamp((c.intelligence||50)/100,0,1);
   const curiosity=clamp((c.curiosity||50)/100,0,1);
