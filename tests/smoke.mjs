@@ -55,4 +55,21 @@ assert.ok(Array.isArray(researchWorld.science.projects), "shared research projec
 assert.ok(researchWorld.science.projects.length > 0, "individual study contributes to a colony research project");
 assert.ok(researcher.cognition.autobiography && researcher.cognition.projects, "autobiography and self-directed projects are initialised");
 
+// Older saves can contain partially-created mind objects from earlier releases.
+const partial = seedWorld();
+for (const c of partial.creatures) {
+  c.cognition = { identity: {}, autobiography: {}, languageModel: {}, worldModel: {} };
+  c.scholar = { knowledge: {}, interests: [], questions: [], hypotheses: [], experiments: [], discoveries: [] };
+}
+partial.science = { library: {}, discoveries: [], projects: [{ id: "old-project", status: "active" }] };
+ensureMind(partial);
+const migrated = partial.creatures[0];
+assert.ok(Array.isArray(migrated.scholar.collaborations), "legacy scholar gets collaboration history");
+assert.ok(Array.isArray(partial.science.projects[0].contributors), "legacy research project gets contributor list");
+assert.ok(Array.isArray(partial.science.projects[0].findings), "legacy research project gets findings list");
+assert.ok(Array.isArray(migrated.cognition.autobiography.chapters), "partial autobiography is migrated");
+assert.ok(migrated.cognition.worldModel.cells && migrated.cognition.worldModel.knownPeople, "partial world model is migrated");
+cognitiveOutcome(migrated, partial, "forage", 0.7);
+studyCycle(partial, migrated, 1);
+
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
