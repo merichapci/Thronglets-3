@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=13";
+} from "./world.js?v=14";
 import { drawWorld, project, unproject } from "./render.js?v=6";
 import { portraitSVG } from "./sprite.js?v=4";
 
@@ -310,6 +310,13 @@ function refreshPanel(force) {
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
       <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
       ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p>
+      <p><strong>Why I chose this:</strong> ${esc(c.plan?.reason || "I am weighing my options.")}</p></div>
+    ${c.plan ? `<div><h3>My current plan</h3>
+      <p><strong>Goal:</strong> ${esc(c.plan.goal || c.goal || "Deciding")}
+      <br><strong>Step ${Math.min((c.plan.stepIndex || 0) + 1, (c.plan.steps || []).length)} of ${(c.plan.steps || []).length}:</strong>
+      ${esc((c.plan.steps || [])[c.plan.stepIndex] || (c.plan.status === "complete" ? "Plan completed" : "Reconsidering"))}
+      <br><strong>Status:</strong> ${esc(c.plan.status || "active")} · ${esc(c.plan.lastResult || "Thinking ahead")}</p>
+      <ol>${(c.plan.steps || []).map((step,index)=>`<li>${index < (c.plan.stepIndex || 0) ? "✓ " : index === (c.plan.stepIndex || 0) ? "➜ " : "○ "}${esc(step)}</li>`).join("")}</ol></div>` : ""}
       ${skillNames.length ? `<p><strong>Learned skills:</strong> ${esc(skillNames.join(" · "))}</p>` : "<p>Still experimenting and developing skills.</p>"}</div>
     <div><h3>Family & friends</h3><p>Parents: ${esc(parents)}
       ${partner ? `<br>Partner: 💛 ${esc(partner)}` : ""}
