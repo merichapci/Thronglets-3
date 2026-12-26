@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle } from "../js/science.js";
+import { studyCycle, LESSONS } from "../js/science.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -54,6 +54,10 @@ studyCycle(researchWorld, researcher, 1);
 assert.ok(Array.isArray(researchWorld.science.projects), "shared research projects are initialised");
 assert.ok(researchWorld.science.projects.length > 0, "individual study contributes to a colony research project");
 assert.ok(researcher.cognition.autobiography && researcher.cognition.projects, "autobiography and self-directed projects are initialised");
+const religionLessons = LESSONS.filter(l => l.topic === "religion and worldviews");
+assert.ok(religionLessons.length >= 30, "expanded religious literacy curriculum is available");
+for (const id of ["religion-quran","religion-hadith","religion-bible-library","religion-hindu-texts","religion-buddhist-history","religion-sikh-history","religion-indigenous-sources","religion-evidence"]) assert.ok(religionLessons.some(l=>l.id===id), "religious curriculum includes "+id);
+assert.ok(religionLessons.every(l=>l.question && l.test), "religion lessons include inquiry questions and activities");
 
 // Older saves can contain partially-created mind objects from earlier releases.
 const partial = seedWorld();
