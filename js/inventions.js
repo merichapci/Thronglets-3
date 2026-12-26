@@ -12,7 +12,11 @@ export const INVENTIONS = [
  {id:"robot-arm",name:"Programmable robot arm",field:"robotics",era:4,needs:8,parts:["motors","sensors","control program"],benefit:"automated precision work"},
  {id:"solar-grid",name:"Solar energy grid",field:"energy",era:4,needs:9,parts:["solar cells","inverters","storage"],benefit:"distributed clean electricity"},
  {id:"research-computer",name:"Research computer",field:"computing",era:4,needs:10,parts:["processor","memory","software"],benefit:"faster calculations and modelling"},
- {id:"orbital-probe",name:"Orbital research probe",field:"space",era:5,needs:12,parts:["computer","power system","navigation","communications"],benefit:"space exploration"}
+ {id:"orbital-probe",name:"Orbital research probe",field:"space",era:5,needs:12,parts:["computer","power system","navigation","communications"],benefit:"space exploration"},
+ {id:"field-robot",name:"Autonomous field worker",field:"robotics",era:5,needs:12,parts:["mobility chassis","vision sensors","task controller","battery"],benefit:"specialised gathering and field work"},
+ {id:"cleaner-bot",name:"Colony sanitation robot",field:"robotics",era:5,needs:13,parts:["sensors","gripper","safe navigation","cleaning tools"],benefit:"autonomous cleanup and sanitation"},
+ {id:"research-drone",name:"Research assistant drone",field:"robotics",era:6,needs:15,parts:["flight controller","scientific sensors","onboard computer","energy storage"],benefit:"automated research support"},
+ {id:"builder-bot",name:"Construction robot",field:"robotics",era:6,needs:16,parts:["precision arms","spatial mapping","materials feeder","safety controller"],benefit:"automated construction support"}
 ];
 const TOPIC_FIELDS = {
  "engineering":"mechanics","physics":"mechanics","materials science":"materials",
