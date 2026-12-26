@@ -75,7 +75,7 @@ export function cognitiveCycle(c,w,dt){
   const trees=(w.placed||[]).filter(o=>o.kind==="tree"&&distance(c,o)<5).length;
   const rocks=(w.placed||[]).filter(o=>o.kind==="rock"&&distance(c,o)<5).length;
   const houses=(w.houses||[]).filter(o=>distance(c,o)<5).length;
-  const oldFood=known.foodSeen||0;
+  const oldFood=known.foodSeen||0,oldTrees=known.treesSeen||0,oldRocks=known.rocksSeen||0,oldHouses=known.housesSeen||0;
   known.foodSeen=known.foodSeen*0.7+food*0.3;
   known.treesSeen=(known.treesSeen||0)*0.7+trees*0.3;
   known.rocksSeen=(known.rocksSeen||0)*0.7+rocks*0.3;
@@ -84,6 +84,9 @@ export function cognitiveCycle(c,w,dt){
   const changes=[];
   if(Math.abs(food-oldFood)>0.5)changes.push({thing:"food",change:food-oldFood});
   if(nearby.length!==oldPeople)changes.push({thing:"neighbours",change:nearby.length-oldPeople});
+  if(Math.abs(trees-oldTrees)>0.5)changes.push({thing:"trees",change:trees-oldTrees});
+  if(Math.abs(rocks-oldRocks)>0.5)changes.push({thing:"rocks",change:rocks-oldRocks});
+  if(houses!==oldHouses)changes.push({thing:"houses",change:houses-oldHouses});
   if(changes.length){m.worldModel.transitions.push({time:w.simTime||0,cell,changes});if(m.worldModel.transitions.length>40)m.worldModel.transitions.shift();}
   if(food)belief(m,"food-near-"+cell,"Food sometimes appears around this part of the clearing.",0.35);
   if(nearby.length)belief(m,"company-near-"+cell,"Other Thronglets often gather around here.",0.22);
@@ -178,8 +181,11 @@ export function cognitiveUnderstandLanguage(c,other,w){
   const [meaning,entry]=known[Math.floor(Math.random()*known.length)];
   const previous=m.languageModel.meanings[meaning]||0;
   m.languageModel.meanings[meaning]=clamp(previous+0.12,0,1);
+  m.languageModel.intents ||= {};
+  const intent={food:"sharing or requesting food",danger:"warning about a possible threat",friend:"offering friendship or reassurance",love:"expressing attachment",happy:"sharing positive emotion",hello:"starting a social exchange",sad:"expressing distress",help:"asking for or offering help",wonder:"sharing curiosity"}[meaning]||"communicating "+meaning;
+  m.languageModel.intents[meaning]=(m.languageModel.intents[meaning]||0)+1;
   m.languageModel.understood++;
-  m.languageModel.lastExchange=other.name+" used "+entry.word+" to express "+meaning+".";
+  m.languageModel.lastExchange=other.name+" used "+entry.word+" to express "+meaning+"; I interpreted this as "+intent+".";
   if(!c.words[meaning]&&entry.confidence>0.55&&Math.random()<0.45)c.words[meaning]={word:entry.word,confidence:Math.min(0.8,entry.confidence*0.8)};
   if(w.simTime%25<1)episode(c,w,"conversation","I learned that "+other.name+" uses words to communicate "+meaning+".",0.34,other.id);
 }
