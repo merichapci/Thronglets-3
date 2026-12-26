@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial, theoremCycle } from "../js/science.js";
+import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial, theoremCycle, derivativeExpr } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
@@ -54,7 +54,8 @@ assert.ok(discoveredTheorem&&discoveredTheorem.certificate.checkedMonomials>0,"i
 
 const calculusExpr={type:"add",left:{type:"add",left:{type:"mul",left:{type:"var",name:"a"},right:{type:"pow",base:{type:"var",name:"x"},power:3}},right:{type:"mul",left:{type:"var",name:"b"},right:{type:"pow",base:{type:"var",name:"x"},power:2}}},right:{type:"add",left:{type:"mul",left:{type:"var",name:"c"},right:{type:"var",name:"x"}},right:{type:"var",name:"d"}}};
 const calculusDerivative={type:"add",left:{type:"add",left:{type:"mul",left:{type:"num",value:3},right:{type:"mul",left:{type:"var",name:"a"},right:{type:"pow",base:{type:"var",name:"x"},power:2}}},right:{type:"mul",left:{type:"num",value:2},right:{type:"mul",left:{type:"var",name:"b"},right:{type:"var",name:"x"}}}},right:{type:"var",name:"c"}};
-assert.equal(provePolynomial({type:"num",value:1},{type:"num",value:1}).proved,true,"polynomial proof checker remains available");
+assert.equal(provePolynomial(derivativeExpr(calculusExpr),calculusDerivative).proved,true,"symbolic differentiation proves the cubic power rule");
+assert.equal(provePolynomial(derivativeExpr({type:"pow",base:{type:"var",name:"x"},power:4}),{type:"mul",left:{type:"num",value:4},right:{type:"pow",base:{type:"var",name:"x"},power:3}}).proved,true,"symbolic differentiation proves the quartic power rule");
 const geometryProof=provePolynomial({type:"pow",base:{type:"add",left:{type:"var",name:"u"},right:{type:"mul",left:{type:"num",value:-1},right:{type:"var",name:"v"}}},power:2},{type:"pow",base:{type:"add",left:{type:"var",name:"v"},right:{type:"mul",left:{type:"num",value:-1},right:{type:"var",name:"u"}}},power:2});
 assert.equal(geometryProof.proved,true,"coordinate distance identity is verified algebraically");
 const oddProof=provePolynomial({type:"add",left:{type:"pow",base:{type:"add",left:{type:"var",name:"n"},right:{type:"num",value:1}},power:2},right:{type:"mul",left:{type:"num",value:-1},right:{type:"pow",base:{type:"var",name:"n"},power:2}}},{type:"add",left:{type:"mul",left:{type:"num",value:2},right:{type:"var",name:"n"}},right:{type:"num",value:1}});
