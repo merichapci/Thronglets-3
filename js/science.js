@@ -60,13 +60,13 @@ export function makeMathExercise(){
 }
 
 export function ensureScholar(c){
- c.scholar ||= {knowledge:{},interests:[],questions:[],hypotheses:[],experiments:[],discoveries:[],lessonsCompleted:0,nextStudyAt:0,lastLesson:null};
+ c.scholar ||= {knowledge:{},interests:[],questions:[],hypotheses:[],experiments:[],discoveries:[],collaborations:[],lessonsCompleted:0,nextStudyAt:0,lastLesson:null};
  const s=c.scholar;s.knowledge ||= {};s.interests ||= [];s.questions ||= [];s.hypotheses ||= [];s.experiments ||= [];s.discoveries ||= [];
  return s;
 }
 export function ensureScience(w){
- w.science ||= {library:{},discoveries:[],researchCount:0,sharedLessons:0};
- w.science.library ||= {};w.science.discoveries ||= [];
+ w.science ||= {library:{},discoveries:[],researchCount:0,sharedLessons:0,projects:[]};
+ w.science.library ||= {};w.science.discoveries ||= [];w.science.projects ||= [];
  for(const c of w.creatures||[])ensureScholar(c);
  return w.science;
 }
@@ -94,6 +94,35 @@ export function studyCycle(w,c,dt){
  const prior=science.library[lesson.id]||{title:lesson.title,topic:lesson.topic,learners:0,mastery:0};
  prior.learners++;prior.mastery=Math.max(prior.mastery,old.mastery);prior.fact=lesson.fact;
  science.library[lesson.id]=prior;science.researchCount++;
+ // Colony research is a shared project: separate learners contribute evidence over time.
+ let project=science.projects.find(p=>p.topic===lesson.topic&&p.status==="active");
+ if(!project){
+  project={id:"research-"+lesson.topic+"-"+Math.floor(now),topic:lesson.topic,title:"Investigate "+lesson.topic,question:lesson.question,contributors:[],evidence:0,findings:[],status:"active",createdAt:now};
+  science.projects.push(project);
+  if(science.projects.length>18)science.projects.shift();
+ }
+ if(!project.contributors.includes(c.id))project.contributors.push(c.id);
+ project.evidence++;
+ project.findings.push({by:c.name,lesson:lesson.id,mastery:old.mastery,time:now});
+ if(project.findings.length>30)project.findings.shift();
+ s.collaborations.push({projectId:project.id,topic:lesson.topic,role:"contributor",time:now});
+ if(s.collaborations.length>24)s.collaborations.shift();
+ // Nearby learners with a related interest join the investigation and exchange evidence.
+ const collaborators=w.creatures.filter(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<4&&
+   ((o.scholar?.interests||[]).includes(lesson.topic)||o.scholar?.knowledge?.[lesson.id]));
+ for(const partner of collaborators.slice(0,3)){
+  const ps=ensureScholar(partner);
+  if(!project.contributors.includes(partner.id))project.contributors.push(partner.id);
+  if(!ps.collaborations.some(x=>x.projectId===project.id))ps.collaborations.push({projectId:project.id,topic:lesson.topic,role:"collaborator",time:now});
+  if(ps.collaborations.length>24)ps.collaborations.shift();
+ }
+ if(project.evidence>=8&&project.status==="active"){
+  project.status="finding recorded";
+  project.conclusion="The colony has gathered several pieces of evidence about "+lesson.topic+". The findings are useful clues, not proof of a universal rule.";
+  science.discoveries.push({lesson:"project-"+project.id,title:project.title,topic:lesson.topic,by:project.contributors.length+" collaborators",time:now});
+  if(science.discoveries.length>40)science.discoveries.shift();
+ }
+
  if(!science.discoveries.some(d=>d.lesson===lesson.id)){
   science.discoveries.push({lesson:lesson.id,title:lesson.title,topic:lesson.topic,by:c.name,time:now});
   if(science.discoveries.length>24)science.discoveries.shift();
