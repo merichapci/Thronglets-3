@@ -8,10 +8,11 @@ export function ensureEvolution(c){
   c.evolution ||= {};
   const e=c.evolution;
   e.model ||= {cells:{},causes:{},observations:0};
+  e.model.cells ||= {}; e.model.causes ||= {}; e.model.observations ||= 0;
   e.goals ||= [];
   e.predictions ||= [];
   e.reflections ||= [];
-  e.simulations ||= 0;
+  e.comparisons ||= 0;
   e.decisionsReviewed ||= 0;
   e.nextThink=e.nextThink||0;
   e.lastForecast ||= "I am still learning how this world works.";
@@ -73,9 +74,7 @@ export function evolutionActionBias(c,kind){
   // current need, then temper it by how much evidence the creature has.
   const evidence=Math.min(1,(e.model.observations||0)/12);
   const forecast=goal.priority*(4+evidence*4);
-  e.simulations=(e.simulations||0)+1;
-  e.predictions.push({kind,score:forecast,time:0});
-  if(e.predictions.length>12)e.predictions.shift();
+  e.comparisons=(e.comparisons||0)+1;
   return forecast;
 }
 export function evolutionOutcome(c,w,kind,reward){
