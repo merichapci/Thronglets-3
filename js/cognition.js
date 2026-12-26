@@ -164,7 +164,7 @@ export function cognitiveCycle(c,w,dt){
   if(c.feelings?.sadness>55)bodyNeeds.push("I feel sad");
   self.perceivedNeeds=bodyNeeds;
   self.strengths=[
-    ...(intellect>0.7?["thinking through difficult questions"]:[]),
+    ...((c.intelligence||50)>70?["thinking through difficult questions"]:[]),
     ...((c.kindness||50)>70?["caring for others"]:[]),
     ...((c.curiosity||50)>70?["exploring the unknown"]:[]),
     ...((c.sociability||50)>70?["building relationships"]:[])
