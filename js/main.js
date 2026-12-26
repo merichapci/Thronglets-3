@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=41";
+} from "./world.js?v=42";
 import { LESSONS } from "./science.js?v=12";
 import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "./history.js?v=1";
 import { drawWorld, project, unproject } from "./render.js?v=19";
@@ -288,8 +288,9 @@ function nameOf(id) {
 }
 function ageLabel(c) {
   const mins = Math.floor(c.age / 60);
-  return c.age < 90 ? `baby · ${Math.floor(c.age)}s old`
-    : `adult · ${mins} min old`;
+  const expected = Math.round((c.lifespan || 10800) / 60);
+  return c.age < 90 ? `baby · ${Math.floor(c.age)}s old · lifespan ${expected} min`
+    : `adult · ${mins} min old · lifespan ${expected} min`;
 }
 
 function refreshPanel(force) {
