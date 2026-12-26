@@ -15,8 +15,12 @@ export function ensureCognition(c){
   };
   if(!m.identity.values.length)m.identity.values=["belonging","discovery"];
   m.episodes ||= [];
+  m.autobiography ||= {chapters:[],themes:{},milestones:0,summary:"My life story is still beginning."};
+  m.causalModel ||= {};
+  m.languageModel ||= {understood:0,meanings:{},lastExchange:""};
+  m.projects ||= [];
   m.beliefs ||= {};
-  m.worldModel ||= {cells:{},knownPeople:{},predictions:[],lastObservation:0};
+  m.worldModel ||= {cells:{},knownPeople:{},predictions:[],transitions:[],lastObservation:0};
   m.goals ||= [{text:"understand the clearing",priority:0.35,created:0,progress:0}];
   m.reflections ||= [];
   m.confidence=m.confidence??0.5;
@@ -99,19 +103,72 @@ export function cognitiveCycle(c,w,dt){
   else m.innerThought="There is more to this clearing than I understand. I want to find out.";
   m.confidence=clamp(0.35+Math.min(0.45,recent.length*0.025),0.2,0.9);
   m.reflections.push({time:w.simTime||0,text:m.innerThought});
-  if(m.reflections.length>16)m.reflections.shift();
+  if(m.reflections.length>32)m.reflections.shift();
+  if(m.projects.filter(p=>p.status==="active").length<2&&c.curiosity>52&&Math.random()<0.12){
+    const candidates=[{title:"Map the places I know",kind:"explore",target:5,reason:"I want to understand how the clearing fits together."},{title:"Become a better friend",kind:"social",target:4,reason:"I want to build stronger relationships."},{title:"Discover how my home works",kind:"house",target:3,reason:"I want to learn about safe places to rest."},{title:"Help my community thrive",kind:"care",target:4,reason:"I want to make life better for others."},{title:"Become a curious learner",kind:"learn",target:4,reason:"I want to gather and share new knowledge."}].filter(p=>!m.projects.some(old=>old.title===p.title));
+    if(candidates.length){const project=candidates[Math.floor(Math.random()*candidates.length)];m.projects.push({...project,id:"p"+Math.floor((w.simTime||0)*1000)+"-"+c.id,progress:0,status:"active",createdAt:w.simTime||0,lastWorkedAt:0});if(m.projects.length>8)m.projects.shift();}
+  }
   if(m.goals.length<4&&c.curiosity>68&&Math.random()<0.16){
     const goal={text:["learn more about the river","discover somewhere unfamiliar","understand a neighbour better","find a place where my family can thrive"][Math.floor(Math.random()*4)],priority:0.3+Math.random()*0.25,created:w.simTime||0,progress:0};
     if(!m.goals.some(g=>g.text===goal.text))m.goals.push(goal);
   }
   episode(c,w,"reflection",m.innerThought,0.22);
 }
+export function cognitiveCompareOptions(c,w,options,chosen){
+  const m=ensureCognition(c);
+  const alternatives=options.slice(0,4).map(o=>{
+    const stats=c.brain?.actionStats?.[o.kind]||{tries:0,reward:0,confidence:0.5};
+    const need=o.kind==="forage"?(100-c.hunger)/100:o.kind==="house"?(100-c.energy)/100:o.kind==="social"?(100-c.social)/100:0.35;
+    return {kind:o.kind,estimatedValue:+(o.score/100+need*0.35+(stats.reward||0)*0.25).toFixed(3),experience:stats.tries||0};
+  });
+  m.lastComparison={time:w.simTime||0,chosen:chosen.kind,alternatives};
+  m.worldModel.predictions ||= [];
+  m.worldModel.predictions.push({time:w.simTime||0,chosen:chosen.kind,alternatives:alternatives.map(a=>({kind:a.kind,value:a.estimatedValue}))});
+  if(m.worldModel.predictions.length>24)m.worldModel.predictions.shift();
+  return m.lastComparison;
+}
+
+export function cognitiveOutcome(c,w,kind,reward){
+  const m=ensureCognition(c),now=w.simTime||0;
+  const context=c.hunger<30?"hungry":c.energy<30?"tired":c.social<30?"lonely":"settled";
+  const key=kind+"|"+context;
+  const cause=m.causalModel[key]||(m.causalModel[key]={action:kind,context,trials:0,successes:0,averageReward:0,confidence:0.1});
+  cause.trials++;if(reward>0.2)cause.successes++;
+  cause.averageReward=cause.averageReward*0.75+reward*0.25;
+  cause.confidence=clamp(0.12+Math.min(0.72,cause.trials*0.07)+Math.abs(cause.averageReward)*0.08,0.05,0.9);
+  cause.lastObserved=now;
+  const project=m.projects.find(p=>p.status==="active"&&p.kind===kind);
+  if(project){project.progress=Math.min(project.target,project.progress+(reward>0.1?1:0.25));project.lastWorkedAt=now;if(project.progress>=project.target){project.status="complete";project.completedAt=now;m.autobiography.milestones++;}}
+  if(cause.trials>=3&&cause.confidence>=0.3){
+    const discovery="I have noticed that "+context+" and "+kind+" often lead to "+(cause.averageReward>0.2?"a helpful result":"a difficult result")+". ";
+    m.beliefs["experience-"+key]={statement:discovery,confidence:cause.confidence,evidence:cause.trials,kind:"experience-pattern"};
+    if(c.scholar){c.scholar.discoveries ||= [];if(!c.scholar.discoveries.some(d=>d.id==="experience-"+key))c.scholar.discoveries.push({id:"experience-"+key,title:"A personal experience pattern",topic:"learning from experience",fact:discovery,evidence:cause.trials,confidence:cause.confidence,time:now});if(c.scholar.discoveries.length>40)c.scholar.discoveries.shift();}
+  }
+  episode(c,w,"outcome","After "+kind+" while "+context+", the result felt "+(reward>0.2?"helpful":reward<0?"difficult":"mixed")+".",0.62);
+  m.lastDecisionReview="I compared options, chose "+kind+", and reviewed the result. My current evidence is "+cause.trials+" experiences, so I may still be wrong.";
+}
+
+export function cognitiveUnderstandLanguage(c,other,w){
+  const m=ensureCognition(c);
+  const known=Object.entries(other.words||{}).filter(([meaning,entry])=>entry&&entry.word&&entry.confidence>0.35);
+  if(!known.length)return;
+  const [meaning,entry]=known[Math.floor(Math.random()*known.length)];
+  const previous=m.languageModel.meanings[meaning]||0;
+  m.languageModel.meanings[meaning]=clamp(previous+0.12,0,1);
+  m.languageModel.understood++;
+  m.languageModel.lastExchange=other.name+" used "+entry.word+" to express "+meaning+".";
+  if(!c.words[meaning]&&entry.confidence>0.55&&Math.random()<0.45)c.words[meaning]={word:entry.word,confidence:Math.min(0.8,entry.confidence*0.8)};
+  if(w.simTime%25<1)episode(c,w,"conversation","I learned that "+other.name+" uses words to communicate "+meaning+".",0.34,other.id);
+}
+
 export function cognitiveActionBias(c,kind){
   const m=ensureCognition(c),values=m.identity.values;
   let bias=0;
   if(kind==="explore"&&values.includes("discovery"))bias+=4;
   if((kind==="social"||kind==="care")&&values.includes("belonging"))bias+=3;
   if(kind==="care"&&values.includes("care"))bias+=5;
+  const project=m.projects.find(p=>p.status==="active");
+  if(project&&project.kind===kind)bias+=7+Math.min(8,project.progress*1.2);
   const goal=m.goals.find(g=>g.priority>0.35&&!g.done);
   if(goal){
     if(goal.text.includes("river")&&kind==="explore")bias+=3;
