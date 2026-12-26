@@ -193,6 +193,7 @@ export function stepWorld(w, dt, particles) {
   if (!w.splats) w.splats = [];
   if (!w.graves) w.graves = [];
   if (!w.settlements) w.settlements = [];
+  if (!w.cultures) w.cultures = {};
   if (!w.houses) w.houses = [{id:1,x:COLS-5.2,y:ROWS/2+1.2,name:"Little Hearth"}];
   if (!w.nextHouseId) w.nextHouseId = Math.max(0,...w.houses.map(h=>h.id||0))+1;
   // The colony's caretakers tidy accident sites: gather the fallen, bury them,
@@ -317,7 +318,7 @@ export function stepWorld(w, dt, particles) {
         }else reward=-0.2;
       } else if(["explore","migrate"].includes(c.lastDecision)) reward=0.45;
       else if(["care","learn"].includes(c.lastDecision)) reward=0.65;
-      learnFromOutcome(c,reward);
+      learnFromOutcome(c,reward,w);
       c.state = "idle";
       c.stateTimer = rand(0.6, c.trait === "Sleepy" ? 5 : 3.2);
       continue;
@@ -599,10 +600,41 @@ export function ensureMind(w) {
   return w;
 }
 
+function cultureFor(w, c) {
+  if (!w.cultures) w.cultures = {};
+  const key = c.homeSettlement ? "settlement-" + c.homeSettlement : "clearing";
+  if (!w.cultures[key]) {
+    const settlement = (w.settlements || []).find(s => key === "settlement-" + s.id);
+    w.cultures[key] = { id:key, name:settlement ? settlement.name + " culture" : "Clearing culture",
+      values:{forage:0,social:0,care:0,explore:0,migrate:0,join:0,home:0},
+      traditions:[], discoveries:0, lessons:0, lastTraditionAt:0 };
+  }
+  return w.cultures[key];
+}
+function recordCulturalLearning(w, c, action, reward) {
+  const culture = cultureFor(w, c);
+  culture.lessons = (culture.lessons || 0) + 1;
+  culture.values[action] = clamp((culture.values[action] || 0) * 0.985 + reward * 0.08, -3, 3);
+  const leading = Object.entries(culture.values).sort((a,b)=>b[1]-a[1])[0];
+  if (culture.lessons - (culture.lastTraditionAt || 0) >= 12 && leading && leading[1] > 0.22) {
+    const names = {forage:"Berrykeepers",social:"Friendship circles",care:"Little-one guardians",
+      explore:"Pathfinders",migrate:"New-home seekers",join:"Community builders",home:"Hearth tenders"};
+    const tradition = names[leading[0]] || "Curious minds";
+    if (!culture.traditions.includes(tradition)) {
+      culture.traditions.push(tradition);
+      if (culture.traditions.length > 5) culture.traditions.shift();
+      culture.discoveries = (culture.discoveries || 0) + 1;
+      colonyLog(w, "📜 " + culture.name + " developed a tradition: " + tradition + ".");
+    }
+    culture.lastTraditionAt = culture.lessons;
+  }
+}
+
 function inheritTraits(w, baby, egg) {
   const parents = (egg.parents || [])
     .map((id) => w.creatures.find((c) => c.id === id)).filter(Boolean);
   baby.parents = (egg.parents || []).slice();
+  baby.cultureOrigin = parents.map(p => p.cultureOrigin || (p.homeSettlement ? 'settlement-' + p.homeSettlement : 'clearing'))[0] || 'clearing';
   baby.parentNames = (egg.parentNames || parents.map((p) => p.name)).slice();
   const mix = (key) => {
     if (!parents.length) return baby[key];
@@ -830,7 +862,7 @@ function brainState(c, w) {
   const band = v => v < 30 ? 0 : v < 65 ? 1 : 2;
   return [band(c.hunger), band(c.social), band(c.energy), localCrowd(w,c.x,c.y)>10?1:0].join("");
 }
-function learnFromOutcome(c, reward) {
+function learnFromOutcome(c, reward, w) {
   const b=c.brain; if(!b || !b.lastState || !b.lastAction) return;
   b.q ||= {}; b.actionStats ||= {}; b.skills ||= {}; b.strategyGenes ||= {};
   const row=b.q[b.lastState] || (b.q[b.lastState]={});
@@ -855,6 +887,7 @@ function learnFromOutcome(c, reward) {
   b.strategyGenes[b.lastAction] = clamp(
     (b.strategyGenes[b.lastAction] || 0) + reward * 0.055, -3, 3
   );
+  if (w) recordCulturalLearning(w, c, b.lastAction, reward);
   b.learned=(b.learned||0)+1; b.lastReward=reward;
   b.recentActions ||= [];
   b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
@@ -896,7 +929,8 @@ function planAutonomously(c, w) {
       :kind==="social"?style.social*4
       :kind==="home"?style.homebody*4:0;
     const inheritedCulture=(c.brain.strategyGenes[kind]||0)*6;
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture-repetitionPenalty;
+    const localCulture=cultureFor(w,c).values[kind]||0;
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
