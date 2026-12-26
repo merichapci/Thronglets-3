@@ -288,9 +288,8 @@ function nameOf(id) {
 }
 function ageLabel(c) {
   const mins = Math.floor(c.age / 60);
-  const expected = Math.round((c.lifespan || 10800) / 60);
-  return c.age < 90 ? `baby · ${Math.floor(c.age)}s old · lifespan ${expected} min`
-    : `adult · ${mins} min old · lifespan ${expected} min`;
+  const stage = c.age < 90 ? "baby" : c.age < 600 ? "young adult" : c.age < 3600 ? "adult" : "experienced";
+  return `${stage} · ${mins} min old · no fixed lifespan`;
 }
 
 function refreshPanel(force) {
