@@ -4,9 +4,9 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=36";
+} from "./world.js?v=37";
 import { LESSONS } from "./science.js?v=11";
-import { drawWorld, project, unproject } from "./render.js?v=16";
+import { drawWorld, project, unproject } from "./render.js?v=17";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
@@ -383,6 +383,10 @@ function refreshLog() {
   const spaceTopics = new Set(["astronomy","cosmology","astrophysics","planetary science","small bodies","astrobiology","physics","heliophysics"]);
   const spaceLessons = LESSONS.filter(l => spaceTopics.has(l.topic));
   $("language").innerHTML += `<p><strong>Space, planets & physics academy:</strong> ${spaceLessons.length} lessons · ${Object.values(science.library || {}).filter(item => spaceLessons.some(l => l.id === item.id)).length} studied by the colony</p>`;
+  const newAcademies = new Map([["medicine", "Medicine & human health"],["history","History & ancient civilisations"],["geography","Geography"],["climate science","Climate science"],["economics","Economics & trade"],["ethics","Ethics"],["philosophy","Philosophy"],["political systems","Political systems"],["chemistry","Chemistry"],["engineering","Engineering"]]);
+  const interdisciplinary = science.interdisciplinary || [];
+  $("language").innerHTML += `<h3>🌐 Interconnected knowledge academy</h3><p>${[...newAcademies].map(([topic,label])=>{const total=LESSONS.filter(l=>l.topic===topic).length;const studied=Object.values(science.library||{}).filter(x=>x.topic===topic).length;return esc(label)+": "+studied+"/"+total+" lessons studied";}).join(" · ")}</p>`;
+  $("language").innerHTML += `<p><strong>${interdisciplinary.length} cross-subject connections discovered</strong></p>` + interdisciplinary.slice(-8).reverse().map(x=>`<div class="workshop-project"><strong>🔗 ${esc(x.id)}</strong><br>${x.topics.map(esc).join(" + ")}<br>${esc(x.question)}<small> Discovered by ${esc(x.discoveredBy)}</small></div>`).join("") || "<p>They have not connected these subjects yet. Connections emerge as individuals study related topics.</p>";
   const workshop = world.workshop || {projects:[],programsRun:0,bugsFound:0,bugsFixed:0,testsPassed:0};
   const recentPrograms = (workshop.projects || []).slice(-4).reverse();
   $("language").innerHTML += `<h3>💻 Coding workshop</h3><p><strong>${workshop.projects.length} programs</strong> · ${workshop.programsRun} test runs · ${workshop.bugsFound} bugs found · ${workshop.bugsFixed} fixes · ${workshop.testsPassed} passing tests</p>`;
@@ -394,7 +398,7 @@ function refreshLog() {
   $("language").innerHTML += `<p>Inventors use the colony's accumulated research to unlock designs, assemble teams, test prototypes and revise failures. Their discoveries are saved with the colony.</p>`;
    const technology = world.technology || {structures:[],effects:{},installed:[],installations:0,automationTicks:0};
    $("language").innerHTML += "<h3>⚙️ Working technology</h3><p><strong>" + (technology.installations || 0) + " installations</strong> · " + (technology.installed || []).length + " technologies active · " + (technology.automationTicks || 0) + " automation cycles</p>";
-   const techNames = {"stone-tools":"Stone tools","seed-farm":"Seed farms","water-wheel":"Water wheel","kiln":"Clay kiln","windmill":"Windmill","printing-press":"Printing press","battery":"Stored electricity","radio":"Radio network","robot-arm":"Cleaning robot","solar-grid":"Solar energy grid","research-computer":"Research computer","orbital-probe":"Orbital probe"};
+   const techNames = {"stone-tools":"Stone tools","seed-farm":"Seed farms","water-wheel":"Water wheel","kiln":"Clay kiln","windmill":"Windmill","printing-press":"Printing press","battery":"Stored electricity","radio":"Radio network","robot-arm":"Cleaning robot","solar-grid":"Solar energy grid","research-computer":"Research computer","orbital-probe":"Orbital probe","advanced-battery":"Advanced energy-storage cell"};
    $("language").innerHTML += (technology.installed || []).map(id => "<div class=\"workshop-project\"><strong>⚡ " + esc(techNames[id] || id) + "</strong><br>Active in the world</div>").join("") || "<p>No working inventions installed yet. Their first successful invention will change the clearing.</p>";
    $("language").innerHTML += "<p><strong>World effects:</strong> " + Math.round((technology.effects?.gatheringBonus || 0)*100) + "% improved gathering · " + Math.round((technology.effects?.energyEfficiency || 0)*100) + "% reduced energy use · " + Math.round((technology.effects?.cleanupSpeed || 0)*100) + "% faster cleanup</p>";
    $("language").innerHTML += "<h3>🤖 Robotic workforce</h3><p><strong>" + (technology.robots || []).length + " specialist robots</strong> · " + (technology.robots || []).reduce((n,r)=>n+(r.cycles||0),0) + " completed work cycles</p>";
