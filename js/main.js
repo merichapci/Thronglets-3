@@ -5,8 +5,8 @@ import {
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
 } from "./world.js?v=14";
-import { drawWorld, project, unproject } from "./render.js?v=6";
-import { portraitSVG } from "./sprite.js?v=4";
+import { drawWorld, project, unproject } from "./render.js?v=7";
+import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
 const TOOL_HINTS = {
@@ -31,6 +31,23 @@ let dirty = false;
 let toastTimer = 0;
 let confirmReset = false;
 let lastSavedAt = Date.now();
+let caretakerLookUntil = 0;
+let lastCaretakerSignal = -Infinity;
+
+function startCaretakerLook() {
+  const now = performance.now();
+  // pageshow and visibilitychange can fire together; treat them as one return.
+  if (now - lastCaretakerSignal < 1200) return;
+  lastCaretakerSignal = now;
+  caretakerLookUntil = now + 2000;
+  dirty = true;
+}
+
+function caretakerReturned() {
+  if (document.visibilityState !== "visible") return;
+  startCaretakerLook();
+  catchUpWhileAway();
+}
 
 function toast(msg) {
   const el = $("toast");
@@ -441,13 +458,14 @@ function init() {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") save();
-    else if (document.visibilityState === "visible") catchUpWhileAway();
+    else if (document.visibilityState === "visible") caretakerReturned();
   });
-  window.addEventListener("pageshow", catchUpWhileAway);
+  window.addEventListener("pageshow", caretakerReturned);
   window.addEventListener("pagehide", save);
   setInterval(() => { if (dirty) save(); }, 5000);
 
   refreshBadge();
+  startCaretakerLook();
   if (awayNote) toast(awayNote);
 
   let last = performance.now();
@@ -456,10 +474,11 @@ function init() {
     requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (!paused && dt > 0) {
+    const caretakerLooking = now < caretakerLookUntil;
+    if (!paused && !caretakerLooking && dt > 0) {
       stepWorld(world, dt, particles);
       dirty = true;
-    } else if (paused && dt > 0) {
+    } else if (paused && !caretakerLooking && dt > 0) {
       // The colony can be paused, but accident-site cleanup still completes.
       tidyAccidentSites(dt);
     }
@@ -469,7 +488,7 @@ function init() {
       p.life -= dt * 0.8;
       if (p.life <= 0) particles.splice(i, 1);
     }
-    drawWorld(ctx, view, world, particles, now / 1000, selectedId);
+    drawWorld(ctx, view, world, particles, now / 1000, selectedId, caretakerLooking);
     uiTimer += dt;
     if (uiTimer > 0.5) {
       uiTimer = 0;
