@@ -206,6 +206,25 @@ technologyCycle(techWorld,1);
 assert.ok(techState.effects.cleanupSpeed>0,"robot technology improves world cleanup");
 const techSave=JSON.parse(JSON.stringify(techWorld));ensureMind(techSave);
 assert.ok(ensureTechnologyWorld(techSave).installed.includes("seed-farm"),"installed technology survives save migration");
+
+// Technology effects must affect the simulation exactly once.
+const cleanupWorld=ensureMind(seedWorld());
+cleanupWorld.creatures=[];cleanupWorld.eggs=[];
+cleanupWorld.splats=[{id:999,x:5,y:5,age:0,name:"Test"}];
+cleanupWorld.technology.effects.cleanupSpeed=1;
+stepWorld(cleanupWorld,1,null);
+assert.equal(cleanupWorld.splats[0].age,2,"cleanup technology adds one bonus increment, not two");
+
+const gatheringWorld=ensureMind(seedWorld());
+const gatherer=gatheringWorld.creatures[0];
+gatheringWorld.creatures=[gatherer];gatheringWorld.eggs=[];
+gatherer.x=10;gatherer.y=10;gatherer.tx=10;gatherer.ty=10;
+gatherer.state="eat";gatherer.hunger=0;gatherer.energy=100;gatherer.social=100;
+gatheringWorld.foods=[{id:999,x:10,y:10}];
+gatheringWorld.technology.effects.gatheringBonus=0.5;
+stepWorld(gatheringWorld,0.01,null);
+assert.ok(gatherer.hunger>60,"gathering technology improves food gained from eating");
+
 techWorld.inventions.library.push({id:"field-robot",name:"Autonomous field worker",field:"robotics",era:5,benefit:"specialised gathering"});
 technologyCycle(techWorld,1);
 assert.ok(techState.robots.some(r=>r.role==="gatherer"),"robotics invention assembles a specialist field worker");

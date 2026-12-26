@@ -4,7 +4,7 @@ import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
 import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=12";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
 import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
-import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=2";
+import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=3";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -281,7 +281,7 @@ export function stepWorld(w, dt, particles) {
       if ((o.x - c.x) ** 2 + (o.y - c.y) ** 2 < 2.6) neighbours++;
     }
     if (neighbours > 0) {
-      c.social = clamp(c.social + dt * 2.2 * Math.min(neighbours, 3), 0, 100);
+      c.social = clamp(c.social + dt * 2.2 * Math.min(neighbours, 3) * (1 + (w.technology?.effects?.socialBonus || 0)), 0, 100);
       if (Math.random() < dt * 0.06 && c.bubbleTimer <= 0) {
         c.bubble = BUBBLES[Math.floor(Math.random() * BUBBLES.length)];
         c.bubbleTimer = rand(1.4, 2.4);
@@ -312,7 +312,7 @@ export function stepWorld(w, dt, particles) {
         const idx = w.foods.findIndex((f) => Math.hypot(f.x - c.x, f.y - c.y) < 0.6);
         if (idx >= 0) {
           w.foods.splice(idx, 1);
-          c.hunger = clamp(c.hunger + 42, 0, 100);
+          c.hunger = clamp(c.hunger + 42 * (1 + (w.technology?.effects?.gatheringBonus || 0)), 0, 100);
           c.bubble = "♥"; c.bubbleTimer = 1.6; reward=1;
           if (particles) particles.push({ x: c.x, y: c.y, vy: -0.6, life: 1.2, glyph: "♥", color: "#ff7d9c" });
         }

@@ -61,7 +61,7 @@ export function technologyCycle(w,dt){
   }
  }
  if(t.effects.cleanupSpeed&&(w.splats||[]).length){
-  for(const mark of w.splats)mark.age=(mark.age||0)+dt*t.effects.cleanupSpeed;
+  // stepWorld owns accident-site ageing; this system only records automation.
   t.automationTicks+=dt*0.05;
  }
  if(t.effects.researchBonus){
