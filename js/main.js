@@ -6,6 +6,7 @@ import {
   dominantFeeling, MEANINGS,
 } from "./world.js?v=38";
 import { LESSONS } from "./science.js?v=12";
+import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "./history.js?v=1";
 import { drawWorld, project, unproject } from "./render.js?v=17";
 import { portraitSVG } from "./sprite.js?v=5";
 
@@ -76,6 +77,7 @@ function load() {
     if (raw) {
       const data = JSON.parse(raw);
       world = ensureMind(data.world);
+      ensureCivilisationHistory(world);
       const elapsed = Math.max(0, (Date.now() - (data.savedAt || Date.now())) / 1000);
       lastSavedAt = data.savedAt || Date.now();
       if (elapsed > 2) {
@@ -83,6 +85,7 @@ function load() {
         const awaySeconds = Math.min(elapsed, 86400);
         const steps = Math.floor(awaySeconds / 5);
         for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
+        advanceCivilisationHistory(world, elapsed);
         const gained = world.creatures.length - before;
         const mins = Math.round(Math.min(elapsed, 86400) / 60);
         awayNote = gained > 0
@@ -101,6 +104,7 @@ function load() {
     world = seedWorld();
     dirty = true;
   }
+  ensureCivilisationHistory(world);
   return awayNote;
 }
 
@@ -134,6 +138,7 @@ function catchUpWhileAway() {
   const elapsed = Math.max(0, (now - lastSavedAt) / 1000);
   if (!world || elapsed < 3) return;
   const simulated = Math.min(elapsed, 86400);
+  advanceCivilisationHistory(world, elapsed);
   const steps = Math.floor(simulated / 5);
   for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
   lastSavedAt = now;
@@ -372,6 +377,7 @@ function refreshPanel(force) {
 }
 
 function refreshLog() {
+  const history = getCivilisationHistory(world);
   const lang = Object.entries(world.language || {});
   $("language").innerHTML = lang.length
     ? `<strong>Their language so far:</strong> ` + lang
@@ -410,6 +416,14 @@ function refreshLog() {
   $("language").innerHTML += `<h3>📐 Independent theorem laboratory</h3><p><strong>${theoremLab.proved||0} verified theorem instances</strong> · ${theoremLab.attempts||0} conjectures checked · ${theoremLab.rejected||0} rejected</p><p><strong>Research areas:</strong> ${theoremDomains.map(d=>d+": "+(theoremLab.library||[]).filter(t=>t.domain===d).length).join(" · ")}</p><p><strong>Lemma links:</strong> ${(theoremLab.library||[]).reduce((n,t)=>n+(t.lemmaKeys||[]).length,0)} recorded references to earlier verified results.</p>`;
   $("language").innerHTML += (theoremLab.library||[]).slice(-5).reverse().map(t=>`<div class="workshop-project"><strong>${esc(t.title)}</strong><br>${esc(t.statement)}<br><small>${esc(t.domain||"algebra")} · Formally checked by ${esc(t.provedBy)} · ${esc(t.method)} · ${(t.lemmaKeys||[]).length} earlier lemma references</small></div>`).join("") || "<p>The mathematics researchers are preparing their first conjectures.</p>";
   $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Religious literacy:</strong> ${Object.values(science.library || {}).filter(item=>item.topic === "religion and worldviews").length} topics explored across history, sacred texts, traditions, practices and source evaluation</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
+  const historyEvents = history.events.slice(-18).reverse();
+  $("history").innerHTML = `<section class="history-card">
+    <h3>📜 The living civilisation chronicle</h3>
+    <p class="history-era"><strong>Year ${history.year.toLocaleString()}</strong> · ${esc(history.era)} · ${history.events.length} recorded events</p>
+    <p>${history.institutions.length ? "Institutions: " + history.institutions.map(x=>esc(x.name)).join(" · ") : "The civilisation's institutions are still emerging."}</p>
+    <p class="history-note">One real hour away advances approximately one historical year. The chronicle records developments from the saved simulation; it does not run the app while it is closed.</p>
+    ${historyEvents.map(e=>`<article class="history-event"><small>YEAR ${e.year.toLocaleString()} · ${esc(e.category)}</small><strong>${esc(e.title)}</strong><span>${esc(e.detail)}</span></article>`).join("") || "<p>The first chapter is waiting to be written.</p>"}
+  </section>`;
   $("log-list").innerHTML = (world.log || [])
     .map((e) => `<li>${esc(e.text)}</li>`).join("")
     || "<li>The colony story begins…</li>";
@@ -538,6 +552,7 @@ function init() {
     const caretakerLooking = now < caretakerLookUntil;
     if (!paused && !caretakerLooking && dt > 0) {
       stepWorld(world, dt, particles);
+      advanceCivilisationHistory(world, dt);
       dirty = true;
     } else if (paused && !caretakerLooking && dt > 0) {
       // The colony can be paused, but accident-site cleanup still completes.

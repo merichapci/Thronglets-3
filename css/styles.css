@@ -185,3 +185,14 @@ body {
 }
 
 #tools button span { font-size: 23px; line-height: 1; }
+
+#history { margin: 10px 0; }
+.history-card { border-top: 2px solid #b6a77f; padding-top: 9px; display: grid; gap: 8px; }
+.history-card h3, .log-subheading { font-size: 13px; color: #5b5038; }
+.history-era { font-weight: 800; }
+.history-note { font-size: 10px; line-height: 1.4; color: #756b55; }
+.history-event { display: grid; gap: 3px; padding: 7px 8px; border-radius: 5px; background: rgba(255,255,255,.55); line-height: 1.35; }
+.history-event small { color: #82724f; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+.history-event strong { color: #3f392c; }
+.history-event span { color: #5a5342; }
+.log-subheading { margin: 8px 0 5px; }

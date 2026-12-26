@@ -242,3 +242,30 @@ assert.ok(ensureTechnologyWorld(robotSave).robots.length>=2,"robot workforce per
 
 
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
+
+
+// Living civilisation history: evidence-linked milestones, persistence and offline time.
+import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "../js/history.js";
+const historyWorld=ensureMind(seedWorld());
+ensureCivilisationHistory(historyWorld);
+const historyState=getCivilisationHistory(historyWorld);
+assert.equal(historyState.year,0,"new chronicle begins at year zero");
+historyWorld.language={hello:{word:"mira",speakers:3}};
+historyWorld.inventions={library:[{id:"seed-farm",name:"Seed farming",benefit:"steadier food"}]};
+historyWorld.science={library:{biology:{topic:"biology"}},discoveries:[{id:"cell-discovery",title:"Cell structure",topic:"biology"}],sharedLessons:12};
+historyWorld.technology={installed:["seed-farm"]};
+advanceCivilisationHistory(historyWorld,3600*30);
+assert.equal(historyState.year,30,"elapsed hours advance historical years");
+assert.ok(historyState.events.some(e=>e.category==="invention"&&e.title==="Seed farming"),"real inventions enter the chronicle");
+assert.ok(historyState.events.some(e=>e.category==="science"&&e.title==="Cell structure"),"scientific discoveries enter the chronicle");
+assert.ok(historyState.events.some(e=>e.category==="language"),"shared language enters the chronicle");
+assert.ok(historyState.events.some(e=>e.category==="institution"&&e.title==="The Shared Academy established"),"sustained shared learning establishes an academy");
+assert.ok(historyState.events.some(e=>e.category==="chronicle"),"periodic historical chapters are compiled");
+const historySave=JSON.parse(JSON.stringify(historyWorld));
+const restoredHistory=ensureCivilisationHistory(historySave);
+assert.equal(restoredHistory.year,30,"historical year persists across save/load");
+const beforeFraction=restoredHistory.year;
+advanceCivilisationHistory(historySave,1800);
+assert.equal(restoredHistory.year,beforeFraction,"fractional year time is retained without premature advancement");
+advanceCivilisationHistory(historySave,1800);
+assert.equal(restoredHistory.year,beforeFraction+1,"fractional historical time completes a year");
