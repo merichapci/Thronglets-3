@@ -91,8 +91,10 @@ assert.ok(Array.isArray(researcher.cognition.ambitions)&&Array.isArray(researche
 researcher.cognition.ambitions=[{id:"change-the-world",text:"invent something that changes everyone's lives",kind:"learn",drive:0.95,status:"active",progress:0}];
 const ambitionBias=cognitiveActionBias(researcher,"learn");
 assert.ok(ambitionBias>=15,"a grand ambition strongly influences autonomous decisions");
+researcher.cognition.intellectualHubris=0;
+const cautiousExploreBias=cognitiveActionBias(researcher,"explore");
 researcher.cognition.intellectualHubris=0.8;
-assert.ok(cognitiveActionBias(researcher,"explore")>cognitiveActionBias(researcher,"care"),"overconfidence can make a brilliant creature favour risky exploration");
+assert.ok(cognitiveActionBias(researcher,"explore")>cautiousExploreBias,"overconfidence can make a brilliant creature favour risky exploration");
 const religionLessons = LESSONS.filter(l => l.topic === "religion and worldviews");
 assert.ok(religionLessons.length >= 30, "expanded religious literacy curriculum is available");
 for (const id of ["religion-quran","religion-hadith","religion-bible-library","religion-hindu-texts","religion-buddhist-history","religion-sikh-history","religion-indigenous-sources","religion-evidence"]) assert.ok(religionLessons.some(l=>l.id===id), "religious curriculum includes "+id);
