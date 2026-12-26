@@ -340,6 +340,8 @@ function refreshPanel(force) {
       <p><strong>Current inner thought:</strong> ${esc(c.cognition?.innerThought || c.thoughtText || "I wonder…")}<br>
       <strong>Confidence:</strong> ${Math.round((c.cognition?.confidence || 0.5)*100)}% · <strong>Decision review:</strong> ${esc(c.cognition?.lastDecisionReview || "I am still considering my choices.")}</p>
       <p><strong>Beliefs forming:</strong> ${Object.values(c.cognition?.beliefs || {}).slice(0,4).map(b=>esc(b.statement)+" ("+Math.round((b.confidence||0)*100)+"%)").join(" · ") || "I am still gathering evidence."}</p>
+      <p><strong>Body & emotional state:</strong> ${esc(c.emotion?.selfModel || "I am learning about my needs.")}<br>Distress ${Math.round((c.emotion?.affect?.distress || 0)*100)}% · contentment ${Math.round((c.emotion?.affect?.contentment || 0)*100)}% · affection ${Math.round((c.emotion?.affect?.affection || 0)*100)}% · trust ${Math.round((c.emotion?.affect?.trust || 0)*100)}%<br><strong>Body signals:</strong> hunger ${Math.round((c.emotion?.body?.hunger || 0)*100)}% · fatigue ${Math.round((c.emotion?.body?.fatigue || 0)*100)}% · discomfort ${Math.round((c.emotion?.body?.discomfort || 0)*100)}%</p>
+      <p><strong>Emotional experiences:</strong> ${(c.emotion?.history || []).slice(-3).reverse().map(e=>esc(e.detail)).join(" · ") || "My emotional history is just beginning."}</p>
       <p><strong>Life memories:</strong> ${(c.cognition?.episodes || []).slice(-4).reverse().map(e=>esc(e.detail)).join(" · ") || "My story is just beginning."}</p>
       <p><strong>Personal ambitions:</strong> ${(c.cognition?.goals || []).map(g=>esc(g.text)).join(" · ") || "I am deciding what matters to me."}</p></div>
     ${c.plan ? `<div><h3>My current plan</h3>
