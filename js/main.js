@@ -4,11 +4,12 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=38";
+} from "./world.js?v=39";
 import { LESSONS } from "./science.js?v=12";
 import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "./history.js?v=1";
 import { drawWorld, project, unproject } from "./render.js?v=17";
 import { portraitSVG } from "./sprite.js?v=5";
+import { getPoliticalSummary } from "./politics.js?v=1";
 
 const SAVE_KEY = "thronglets-3-world-v1";
 const MAX_OFFLINE_SIMULATION_STEPS = 120;
@@ -413,6 +414,13 @@ function refreshLog() {
   $("language").innerHTML += `<h3>🛠 Invention & innovation</h3><p><strong>${inventions.completed} inventions</strong> · ${inventions.started} design projects · ${inventions.prototypes} prototypes · ${inventions.tests} test rounds · ${inventions.failedTests} failed first tests · technology era ${inventions.technologyLevel}</p>`;
   $("language").innerHTML += recentInventions.map(x => `<div class="workshop-project"><strong>${esc(x.name)}</strong><br>${esc(x.field)} · Era ${x.era}<br>${esc(x.benefit)}<br><small>Invented by ${esc(x.inventedBy)} · team of ${x.team.length} · ${x.parts.map(esc).join(", ")}</small></div>`).join("") || "<p>The first invention is waiting for enough research to unlock its design.</p>";
   $("language").innerHTML += `<p>Inventors use the colony's accumulated research to unlock designs, assemble teams, test prototypes and revise failures. Their discoveries are saved with the colony.</p>`;
+  const politics = getPoliticalSummary(world);
+  const factions = (politics.factions || []).slice(0,6);
+  const crises = (politics.crises || []).filter(x => x.status !== "resolved").slice(0,4);
+  $("language").innerHTML += "<h3>🏛️ Philosophies, factions & political crises</h3><p><strong>" + factions.length + " active factions</strong> · ideological tension " + Math.round((politics.tension || 0)*100) + "%<br>" + esc(politics.lastDebate || "The colony is still forming its political ideas.") + "</p>";
+  $("language").innerHTML += factions.map(f => "<div class=workshop-project><strong>" + esc(f.name) + "</strong><br>" + esc(f.principle) + "<br><small>" + f.members + " members · " + Math.round(f.support*100) + "% support · leader: " + esc(f.leader || "emerging") + "</small></div>").join("") || "<p>No political factions have formed yet. Individual philosophies are still taking shape.</p>";
+  $("language").innerHTML += crises.map(c => "<div class=workshop-project><strong>⚠️ " + esc(c.title) + "</strong><br>" + esc(c.detail) + "<br><small>" + esc(c.status) + " · severity " + Math.round(c.severity*100) + "% · colony capability " + Math.round(c.capability*100) + "% vs complexity " + Math.round(c.complexity*100) + "% · " + Math.round(c.progress) + "% resolved</small></div>").join("") || "<p>No civilisation-scale crisis is active. For now, their clever plans are behaving.</p>";
+  $("language").innerHTML += "<p>Philosophies spread through social life and become factions. Rival factions can deadlock, while ambitious technology can create crises whose complexity exceeds the colony capacity to respond.</p>";
    const technology = world.technology || {structures:[],effects:{},installed:[],installations:0,automationTicks:0};
    $("language").innerHTML += "<h3>⚙️ Working technology</h3><p><strong>" + (technology.installations || 0) + " installations</strong> · " + (technology.installed || []).length + " technologies active · " + (technology.automationTicks || 0) + " automation cycles</p>";
    const techNames = {"stone-tools":"Stone tools","seed-farm":"Seed farms","water-wheel":"Water wheel","kiln":"Clay kiln","windmill":"Windmill","printing-press":"Printing press","battery":"Stored electricity","radio":"Radio network","robot-arm":"Cleaning robot","solar-grid":"Solar energy grid","research-computer":"Research computer","orbital-probe":"Orbital probe","advanced-battery":"Advanced energy-storage cell"};
