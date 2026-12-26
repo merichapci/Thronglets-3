@@ -145,7 +145,8 @@ export function politicalCycle(w,dt){
  return p;
 }
 export function politicalActionBias(c,kind){
- const philosophy=byId(c.politics?.philosophyId);
+ if(!c.politics?.philosophyId)return 0;
+ const philosophy=byId(c.politics.philosophyId);
  const base=philosophy.weights[kind]||0;
  const conviction=c.politics?.conviction||0.4;
  const crisisPenalty=c.politics?.dissent>0.65&&kind==="social"?-2:0;
