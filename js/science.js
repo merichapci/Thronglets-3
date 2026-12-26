@@ -351,6 +351,14 @@ export function provePolynomial(left,right){
  const mismatches=keys.filter(k=>Math.abs((a.get(k)||0)-(b.get(k)||0))>1e-9);
  return {proved:mismatches.length===0,certificate:{method:"canonical polynomial normalisation",leftTerms:a.size,rightTerms:b.size,checkedMonomials:keys.length,mismatches:mismatches.slice(0,5),leftNormalForm:[...a].sort(),rightNormalForm:[...b].sort()}};
 }
+function derivativeExpr(e,variable="x"){
+ if(e.type==="num")return pn(0);
+ if(e.type==="var")return pn(e.name===variable?1:0);
+ if(e.type==="add")return pa(derivativeExpr(e.left,variable),derivativeExpr(e.right,variable));
+ if(e.type==="mul")return pa(pm(derivativeExpr(e.left,variable),e.right),pm(e.left,derivativeExpr(e.right,variable)));
+ if(e.type==="pow"&&Number.isInteger(e.power)&&e.power>=0)return e.power===0?pn(0):pm(pn(e.power),pm(pp(e.base,e.power-1),derivativeExpr(e.base,variable)));
+ throw new Error("Unsupported derivative expression");
+}
 const THEOREM_SCHEMAS=[
  {id:"distributive-law",domain:"algebra",name:"Distributive law",build:([a,b,c])=>[pm(pv(a),pa(pv(b),pv(c))),pa(pm(pv(a),pv(b)),pm(pv(a),pv(c)))],explain:"Multiplying a sum by a factor gives the sum of the products."},
  {id:"square-of-a-sum",domain:"algebra",name:"Square of a sum",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum expands to the two squares plus twice their product."},
@@ -358,8 +366,8 @@ const THEOREM_SCHEMAS=[
  {id:"cube-factorisation",domain:"algebra",name:"Sum of cubes factorisation",build:([a,b])=>[pa(pp(pv(a),3),pp(pv(b),3)),pm(pa(pv(a),pv(b)),pa(pa(pp(pv(a),2),pm(pn(-1),pm(pv(a),pv(b)))),pp(pv(b),2)))],explain:"A sum of cubes factors into a sum times a quadratic expression."},
  {id:"nested-distribution",domain:"algebra",name:"Nested distributivity",build:([a,b,c,d])=>[pm(pa(pv(a),pv(b)),pa(pv(c),pv(d))),pa(pa(pm(pv(a),pv(c)),pm(pv(a),pv(d))),pa(pm(pv(b),pv(c)),pm(pv(b),pv(d))))],explain:"Multiplying two sums produces all four pairwise products."},
  {id:"coordinate-distance",domain:"geometry",name:"Coordinate distance is direction-independent",build:([a,b])=>[pp(pa(pv(a),pm(pn(-1),pv(b))),2),pp(pa(pv(b),pm(pn(-1),pv(a))),2)],explain:"Reversing the direction of a coordinate difference does not change its squared length."},
- {id:"pythagorean-expansion",domain:"geometry",name:"Pythagorean square expansion",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum of perpendicular component lengths expands into its component terms and cross term; the geometric theorem itself requires the right-angle condition."},
- {id:"power-rule-cubic",domain:"calculus",name:"Derivative of a cubic polynomial",build:([a,b,c])=>[pa(pa(pm(pn(3),pm(pv(a),pp(pv("x"),2))),pm(pn(2),pm(pv(b),pv("x")))),pv(c)),pa(pa(pm(pn(3),pm(pv(a),pp(pv("x"),2))),pm(pn(2),pm(pv(b),pv("x")))),pv(c))],explain:"For a polynomial, differentiating each power term gives the coefficient multiplied by its exponent and lowers the exponent by one."},
+ {id:"geometry-square-expansion",domain:"geometry",name:"Squared coordinate-sum expansion",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"A squared sum of coordinate components expands into two squares and a cross term; geometric interpretations require the stated coordinate assumptions."},
+ {id:"power-rule-cubic",domain:"calculus",name:"Derivative of a cubic polynomial",build:([a,b,c,d])=>{const f=pa(pa(pa(pm(pv(a),pp(pv("x"),3)),pm(pv(b),pp(pv("x"),2))),pm(pv(c),pv("x"))),pv(d));return [derivativeExpr(f),pa(pa(pm(pn(3),pm(pv(a),pp(pv("x"),2))),pm(pn(2),pm(pv(b),pv("x")))),pv(c))];},explain:"The polynomial is differentiated term by term using the power rule and linearity."},
  {id:"odd-number-step",domain:"number theory",name:"Successive squares differ by an odd number",build:([a])=>[pa(pp(pa(pv(a),pn(1)),2),pm(pn(-1),pp(pv(a),2))),pa(pm(pn(2),pv(a)),pn(1))],explain:"The difference between consecutive square numbers is always the next odd number."}
 ];
 export function ensureTheoremWorld(w){
