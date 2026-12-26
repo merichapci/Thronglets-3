@@ -57,6 +57,7 @@ export function ensureCognition(c){
   m.lastDecisionReview ||= "I have not reviewed a choice yet.";
   m.selfAwareness ||= { level:0, reflections:0, identityStability:0.5, selfKnowledge:0.2,
     perceivedNeeds:[], strengths:[], limitations:[], agency:0.5, lastInsight:"I am beginning to notice that I am someone with my own experiences." };
+  m.selfAwareness.reflections=Number.isFinite(m.selfAwareness.reflections)?m.selfAwareness.reflections:0;
   m.selfAwareness.perceivedNeeds ||= [];
   m.selfAwareness.strengths ||= [];
   m.selfAwareness.limitations ||= [];
