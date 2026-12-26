@@ -351,7 +351,7 @@ export function provePolynomial(left,right){
  const mismatches=keys.filter(k=>Math.abs((a.get(k)||0)-(b.get(k)||0))>1e-9);
  return {proved:mismatches.length===0,certificate:{method:"canonical polynomial normalisation",leftTerms:a.size,rightTerms:b.size,checkedMonomials:keys.length,mismatches:mismatches.slice(0,5),leftNormalForm:[...a].sort(),rightNormalForm:[...b].sort()}};
 }
-function derivativeExpr(e,variable="x"){
+export function derivativeExpr(e,variable="x"){
  if(e.type==="num")return pn(0);
  if(e.type==="var")return pn(e.name===variable?1:0);
  if(e.type==="add")return pa(derivativeExpr(e.left,variable),derivativeExpr(e.right,variable));
