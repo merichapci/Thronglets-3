@@ -290,6 +290,7 @@ politicalWorld.creatures.forEach((c,i)=>{
   c.cognition.intellectualHubris=1;
 });
 politicalWorld.inventions.library.push({id:"test-a"},{id:"test-b"},{id:"test-c"});
+politicalWorld.technology.effects.researchBonus=0.2;
 politicalWorld.simTime=100;
 politicalState.nextAt=0;
 politicalState.nextCrisisAt=0;
@@ -298,6 +299,7 @@ assert.ok(politicalState.factions.length>=2,"different philosophies organise int
 assert.ok(politicalState.factions.every(f=>f.members>=2),"factions require more than one committed member");
 assert.ok(politicalState.crises.some(c=>c.type==="runaway-progress"&&c.status==="unresolved"),"technology can create a crisis beyond current collective capability");
 assert.ok(politicalState.crises[0].severity>0.35,"an unsolved crisis grows more severe");
+assert.ok(politicalWorld.technology.effects.researchBonus<0.2,"an unresolved runaway invention crisis damages research efficiency");
 const frontierMember=politicalWorld.creatures.find(c=>c.politics.philosophyId==="frontier");
 assert.ok(politicalActionBias(frontierMember,"explore")>politicalActionBias(frontierMember,"care"),"philosophical beliefs influence autonomous choices");
 const politicsSave=JSON.parse(JSON.stringify(politicalWorld));
