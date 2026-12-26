@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=17";
+} from "./world.js?v=18";
 import { drawWorld, project, unproject } from "./render.js?v=8";
 import { portraitSVG } from "./sprite.js?v=5";
 
@@ -340,6 +340,7 @@ function refreshPanel(force) {
       <p><strong>Current inner thought:</strong> ${esc(c.cognition?.innerThought || c.thoughtText || "I wonder…")}<br>
       <strong>Confidence:</strong> ${Math.round((c.cognition?.confidence || 0.5)*100)}% · <strong>Decision review:</strong> ${esc(c.cognition?.lastDecisionReview || "I am still considering my choices.")}</p>
       <p><strong>Beliefs forming:</strong> ${Object.values(c.cognition?.beliefs || {}).slice(0,4).map(b=>esc(b.statement)+" ("+Math.round((b.confidence||0)*100)+"%)").join(" · ") || "I am still gathering evidence."}</p>
+      <p><strong>Scientific learning:</strong> ${c.scholar?.lessonsCompleted || 0} lessons · ${Object.keys(c.scholar?.knowledge || {}).length} topics explored<br>${(c.scholar?.lastLesson ? (c.scholar.knowledge[c.scholar.lastLesson]?.title || "Studying") : "Curiosity is waiting for its first lesson")}<br><strong>Question I am exploring:</strong> ${esc(c.scholar?.questions?.slice(-1)[0]?.text || "What would I like to understand?")}</p>
       <p><strong>Body & emotional state:</strong> ${esc(c.emotion?.selfModel || "I am learning about my needs.")}<br>Distress ${Math.round((c.emotion?.affect?.distress || 0)*100)}% · contentment ${Math.round((c.emotion?.affect?.contentment || 0)*100)}% · affection ${Math.round((c.emotion?.affect?.affection || 0)*100)}% · trust ${Math.round((c.emotion?.affect?.trust || 0)*100)}%<br><strong>Body signals:</strong> hunger ${Math.round((c.emotion?.body?.hunger || 0)*100)}% · fatigue ${Math.round((c.emotion?.body?.fatigue || 0)*100)}% · discomfort ${Math.round((c.emotion?.body?.discomfort || 0)*100)}%</p>
       <p><strong>Emotional experiences:</strong> ${(c.emotion?.history || []).slice(-3).reverse().map(e=>esc(e.detail)).join(" · ") || "My emotional history is just beginning."}</p>
       <p><strong>Life memories:</strong> ${(c.cognition?.episodes || []).slice(-4).reverse().map(e=>esc(e.detail)).join(" · ") || "My story is just beginning."}</p>
@@ -366,6 +367,8 @@ function refreshLog() {
     ? `<strong>Their language so far:</strong> ` + lang
       .map(([m, e]) => `“${esc(e.word)}” = ${esc(m)}`).join(" · ")
     : "No shared words yet — they are still inventing language.";
+  const science = world.science || {library:{},discoveries:[],researchCount:0,sharedLessons:0};
+  $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
   $("log-list").innerHTML = (world.log || [])
     .map((e) => `<li>${esc(e.text)}</li>`).join("")
     || "<li>The colony story begins…</li>";
