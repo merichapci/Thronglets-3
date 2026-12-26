@@ -586,6 +586,8 @@ function inheritTraits(w, baby, egg) {
       }
     }
     baby.brain.q = Object.fromEntries(Object.entries(inherited).slice(-40));
+    for(const parent of parents) for(const [skill,level] of Object.entries(parent.brain?.skills||{}))
+      baby.brain.skills[skill]=Math.max(baby.brain.skills[skill]||0,Math.max(1,level-1));
     baby.brain.learned = Math.floor(parents.reduce((sum,p)=>sum+(p.brain?.learned||0),0) / parents.length * 0.25);
   }
   if (parents.length && Math.random() < 0.1) {
