@@ -2,10 +2,10 @@
 // with every mind, memory and word, persists in localStorage.
 import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
-  ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
+  ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=14";
-import { drawWorld, project, unproject } from "./render.js?v=7";
+} from "./world.js?v=15";
+import { drawWorld, project, unproject } from "./render.js?v=8";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
@@ -46,6 +46,7 @@ function startCaretakerLook() {
 function caretakerReturned() {
   if (document.visibilityState !== "visible") return;
   startCaretakerLook();
+  recordCaretakerVisit(world);
   catchUpWhileAway();
 }
 
@@ -466,6 +467,7 @@ function init() {
 
   refreshBadge();
   startCaretakerLook();
+  recordCaretakerVisit(world);
   if (awayNote) toast(awayNote);
 
   let last = performance.now();
