@@ -222,8 +222,9 @@ export function stepWorld(w, dt, particles) {
   if (w.graves.length > 60) w.graves.splice(0, w.graves.length - 60);
   stepMind(w, dt, particles);
   updateSettlements(w);
-  // Wild berries appear near the tree line so Thronglets can forage.
-  if (w.foods.length < 14 && Math.random() < dt * 0.14) {
+  // Food supply grows with the colony, but remains finite so good foraging matters.
+  const foodCapacity = Math.min(50, 14 + Math.floor(Math.max(0, w.creatures.length - 38) / 3));
+  if (w.foods.length < foodCapacity && Math.random() < dt * 0.16) {
     const x = rand(3, COLS - 3);
     const y = rand(3, ROWS - 3);
     if (!isRiver(x, y) && x > riverCenter(y) + 1.4) {
@@ -313,8 +314,16 @@ export function stepWorld(w, dt, particles) {
     }
   }
 
-  // Reproduction: two happy, fed adults close together may lay an egg.
-  if (w.creatures.length + w.eggs.length < POP_CAP && Math.random() < dt * 0.28) {
+  // Reproduction adapts to carrying pressure. There is no hard population cap:
+  // families naturally have fewer eggs when food and nearby space are stretched.
+  const colonySize = w.creatures.length + w.eggs.length;
+  const foodPerCreature = w.foods.length / Math.max(1, w.creatures.length);
+  const populationPressure = colonySize < 45 ? 1
+    : colonySize < 65 ? 0.72
+    : colonySize < 85 ? 0.42
+    : colonySize < 110 ? 0.22 : 0.10;
+  const foodPressure = foodPerCreature < 0.12 ? 0.55 : foodPerCreature < 0.25 ? 0.78 : 1;
+  if (colonySize < POP_CAP && Math.random() < dt * 0.28 * populationPressure * foodPressure) {
     const adults = w.creatures.filter((c) => c.age > 90 && c.eggCooldown <= 0
       && c.hunger > 38 && c.energy > 30 && c.state !== "sleep");
     outer:
@@ -871,6 +880,11 @@ function planAutonomously(c, w) {
     c.migrationTarget={x:chosen.target.x,y:chosen.target.y};
     c.bubble="⚑";c.bubbleTimer=2.5;
     journal(c,"This place is getting crowded. I want to explore and find somewhere new to live.");
+  }
+  if(chosen.kind==="join") {
+    c.migrationTarget={x:chosen.target.x,y:chosen.target.y};
+    c.bubble="🏡";c.bubbleTimer=2.5;
+    journal(c,"I decided to move to a less crowded settlement and make a home there.");
   }
   if(chosen.kind==="explore") {
     const cell=chosen.target.cell || (Math.floor(chosen.target.x/3)+":"+Math.floor(chosen.target.y/3));
