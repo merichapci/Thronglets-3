@@ -61,12 +61,15 @@ export function makeMathExercise(){
 
 export function ensureScholar(c){
  c.scholar ||= {knowledge:{},interests:[],questions:[],hypotheses:[],experiments:[],discoveries:[],collaborations:[],lessonsCompleted:0,nextStudyAt:0,lastLesson:null};
- const s=c.scholar;s.knowledge ||= {};s.interests ||= [];s.questions ||= [];s.hypotheses ||= [];s.experiments ||= [];s.discoveries ||= [];
+ const s=c.scholar;s.knowledge ||= {};s.interests ||= [];s.questions ||= [];s.hypotheses ||= [];s.experiments ||= [];s.discoveries ||= [];s.collaborations ||= [];
  return s;
 }
 export function ensureScience(w){
  w.science ||= {library:{},discoveries:[],researchCount:0,sharedLessons:0,projects:[]};
  w.science.library ||= {};w.science.discoveries ||= [];w.science.projects ||= [];
+ for(const p of w.science.projects){
+  p.contributors ||= [];p.findings ||= [];p.evidence ||= 0;p.status ||= "active";
+ }
  for(const c of w.creatures||[])ensureScholar(c);
  return w.science;
 }
