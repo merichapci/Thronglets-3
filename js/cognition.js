@@ -36,7 +36,15 @@ function episode(c,w,type,detail,importance=0.4,otherId=null){
   m.episodes.push({time:w.simTime||0,type,detail,place:{x:+c.x.toFixed(1),y:+c.y.toFixed(1)},
     feeling:c.feelings?.joy>60?"joy":c.feelings?.sadness>55?"sadness":"calm",
     importance,otherId,recall:0});
-  if(m.episodes.length>48)m.episodes.shift();
+  if(m.episodes.length>180){
+    const archived=m.episodes.shift();
+    const book=m.autobiography;
+    book.themes[archived.type]=(book.themes[archived.type]||0)+1;
+    book.chapters.push({time:archived.time,type:archived.type,detail:archived.detail,importance:archived.importance});
+    if(book.chapters.length>240)book.chapters.shift();
+    book.milestones++;
+    book.summary="I have lived through "+book.milestones+" archived experiences. My recurring themes include "+Object.entries(book.themes).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>k+" ("+v+")").join(", ")+".";
+  }
 }
 function belief(m,key,statement,evidence){
   const old=m.beliefs[key]||{statement,confidence:0,evidence:0};
