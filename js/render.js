@@ -1,6 +1,6 @@
 // Isometric renderer: checkered-green diamond clearing, royal-blue
 // zigzag river down the left, grey-blue rocks, round pixel trees.
-import { COLS, ROWS, BORDER_TREES, BORDER_ROCKS, riverCenter, isRiver, hash, clamp } from "./world.js?v=24";
+import { COLS, ROWS, BORDER_TREES, BORDER_ROCKS, riverCenter, isRiver, hash, clamp } from "./world.js?v=25";
 import { SPRITE_W, SPRITE_H, drawThrongletSprite } from "./sprite.js";
 
 export function project(v, x, y) {
