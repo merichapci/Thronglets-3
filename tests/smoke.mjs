@@ -64,6 +64,13 @@ assert.ok(techLessons.length >= 45, "broad computing, engineering and AI curricu
 for (const id of ["coding-javascript","coding-git","coding-cpu","coding-networks","coding-security","coding-robotics","coding-ml","coding-neural","coding-transformers","coding-llms","coding-openai","coding-safety","coding-datacentres"]) assert.ok(techLessons.some(l=>l.id===id), "technology curriculum includes "+id);
 assert.ok(techLessons.every(l=>l.question && l.test && l.fact), "technology lessons include explanations, questions and investigations");
 
+
+const spaceTopics = new Set(["astronomy","cosmology","astrophysics","planetary science","small bodies","astrobiology","physics","heliophysics"]);
+const spaceLessons = LESSONS.filter(l=>spaceTopics.has(l.topic));
+assert.ok(spaceLessons.length >= 45, "broad space, planetary science and physics curriculum is available");
+for (const id of ["space-big-bang","space-solar-nebula","space-accretion","space-earth-formation","space-moon-origin","space-jupiter","space-exoplanets","space-black-holes","physics-newton","physics-relativity","physics-quantum","physics-orbits","space-formation-evidence"]) assert.ok(spaceLessons.some(l=>l.id===id), "space curriculum includes "+id);
+assert.ok(spaceLessons.every(l=>l.question && l.test && l.fact), "space lessons include explanations, questions and investigations");
+
 const discoverer=researchWorld.creatures[0], learner=researchWorld.creatures[1];
 const ds=ensureDiscoverySystems(discoverer);
 ds.knowledge.cell={topic:"biology",mastery:3,evidence:3,title:"Cells"};
