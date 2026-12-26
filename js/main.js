@@ -6,7 +6,7 @@ import {
   dominantFeeling, MEANINGS,
 } from "./world.js?v=36";
 import { LESSONS } from "./science.js?v=11";
-import { drawWorld, project, unproject } from "./render.js?v=15";
+import { drawWorld, project, unproject } from "./render.js?v=16";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
