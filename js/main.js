@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=4";
+} from "./world.js?v=5";
 import { drawWorld, project, unproject } from "./render.js?v=4";
 import { portraitSVG } from "./sprite.js?v=4";
 
