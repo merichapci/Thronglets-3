@@ -66,7 +66,7 @@ export function makeCreature(id, x, y, baby, generation, tint) {
       jealousy: 0, comfort: rand(40, 80), gratitude: 0 },
     memory: { food: [], nests: [], danger: [], player: [], events: [] },
     words: {}, // meaning -> { word, confidence }
-    goal: "wonder at the clearing", thought: "", thoughtTimer: rand(2, 9),
+    goal: "wonder at the clearing", plan: null, thought: "", thoughtTimer: rand(2, 9),
     planTimer: rand(0, 2), teachTimer: rand(4, 14),
     journal: [], dream: "", courtship: 0, nest: null,
     bornAt: 0, taughtByPlayer: [],
@@ -584,6 +584,7 @@ export function ensureMind(w) {
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
     c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= []; c.brain.strategyGenes ||= {};
     if (c.griefTimer === undefined) c.griefTimer = 0;
+    if (c.plan === undefined) c.plan = null;
     if (c.migrationTarget === undefined) c.migrationTarget = null;
     if (c.griefName === undefined) c.griefName = "";
     if (c.intelligence === undefined) {
@@ -889,6 +890,15 @@ function learnFromOutcome(c, reward, w) {
     (b.strategyGenes[b.lastAction] || 0) + reward * 0.055, -3, 3
   );
   if (w) recordCulturalLearning(w, c, b.lastAction, reward);
+  if (c.plan && c.plan.kind === b.lastAction && c.plan.status === "active") {
+    c.plan.lastResult = reward > 0.25 ? "That step worked" : "That step did not work as hoped";
+    c.plan.stepIndex = Math.min((c.plan.steps || []).length, (c.plan.stepIndex || 0) + 1);
+    c.plan.updatedAt = w ? (w.simTime || 0) : 0;
+    if (c.plan.stepIndex >= (c.plan.steps || []).length) {
+      c.plan.status = "complete";
+      if (w) colonyLog(w, "🧭 " + c.name + " completed a plan: " + c.plan.goal + ".");
+    }
+  }
   b.learned=(b.learned||0)+1; b.lastReward=reward;
   b.recentActions ||= [];
   b.recentActions.push({action:b.lastAction,reward,state:b.lastState});
@@ -897,6 +907,30 @@ function learnFromOutcome(c, reward, w) {
 }
 
 function planAutonomously(c, w) {
+function stepsForPlan(kind, goal) {
+  const steps = {
+    forage: ["Choose the best nearby food source", "Travel there and gather berries", "Eat, then reassess my energy"],
+    social: ["Choose someone worth spending time with", "Go over and make contact", "Talk, bond and remember the visit"],
+    care: ["Find my little one", "Stay close and check they are safe", "Comfort them, then check what they need next"],
+    learn: ["Find someone who knows more", "Watch and listen to them", "Try the new skill myself"],
+    explore: ["Choose an unfamiliar place", "Travel there carefully", "Look around, record what I discover"],
+    migrate: ["Look for a safer, roomier place", "Travel to the new site", "Help establish a new home"],
+    join: ["Choose a welcoming settlement", "Travel to the community", "Settle in and meet neighbours"],
+    house: ["Find a suitable place to rest", "Go inside and recover", "Leave when I feel ready"]
+  };
+  return (steps[kind] || [goal, "Try the next useful action", "Review what happened"]).slice();
+}
+function planReason(c, kind) {
+  if (kind === "forage") return "My hunger and the food nearby make this worthwhile.";
+  if (kind === "social") return "My relationships and need for company point me towards someone.";
+  if (kind === "care") return "Someone in my family may need attention.";
+  if (kind === "learn") return "I can improve by learning from someone experienced.";
+  if (kind === "explore") return "Curiosity is pulling me towards somewhere unfamiliar.";
+  if (kind === "migrate" || kind === "join") return "Crowding makes a different home worth considering.";
+  if (kind === "house") return "Resting now should help me recover.";
+  return "This seems like the most useful next thing to try.";
+}
+
   c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
   c.brain.q ||= {}; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= [];
   c.brain.strategyGenes ||= {};
@@ -931,7 +965,8 @@ function planAutonomously(c, w) {
       :kind==="home"?style.homebody*4:0;
     const inheritedCulture=(c.brain.strategyGenes[kind]||0)*6;
     const localCulture=cultureFor(w,c).values[kind]||0;
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4-repetitionPenalty;
+    const planBonus=c.plan && c.plan.kind===kind && c.plan.status!=="complete" ? 13 : 0;
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
@@ -1018,6 +1053,19 @@ function planAutonomously(c, w) {
   if(chosen.score<18) return false;
   goTo(c,chosen.target.x,chosen.target.y,chosen.state,chosen.goal);
   c.lastDecision=chosen.kind;
+  const urgent = c.hunger < 18 || c.energy < 14 || c.social < 12;
+  const oldPlan = c.plan;
+  if (!oldPlan || oldPlan.kind !== chosen.kind || oldPlan.status === "complete"
+      || (w.simTime - (oldPlan.startedAt || 0)) > 55 || urgent) {
+    c.plan = { kind:chosen.kind, goal:chosen.goal, steps:stepsForPlan(chosen.kind,chosen.goal),
+      stepIndex:0, status:"active", reason:planReason(c,chosen.kind),
+      startedAt:w.simTime || 0, updatedAt:w.simTime || 0, lastResult:"Plan started" };
+    if (oldPlan && oldPlan.kind !== chosen.kind && oldPlan.status === "active")
+      c.plan.lastResult = urgent ? "Changed plans because an urgent need came first" : "Changed direction after reassessing";
+  } else {
+    c.plan.goal = chosen.goal;
+    c.plan.updatedAt = w.simTime || 0;
+  }
   c.brain.lastState=stateKey; c.brain.lastAction=chosen.kind;
   c.planCount=(c.planCount||0)+1;
   c.planTimer=rand(4,8)*(120/(70+c.intelligence));
