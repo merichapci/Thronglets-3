@@ -91,7 +91,7 @@ export function seedWorld() {
     eggs.push({ id: id++, x, y, hatchIn: rand(25, 90),
       tint: Math.floor(Math.random() * 6), generation: 2, wobble: rand(0, 6) });
   }
-  const world = { creatures, eggs, foods: [], placed: [], splats: [], graves: [], removedScenery: [], settlements: [], deaths: 0, nextId: id,
+  const world = { creatures, eggs, foods: [], placed: [], houses: [{id:1,x:COLS-5.2,y:ROWS/2+1.2,name:"Little Hearth"}], nextHouseId:2, splats: [], graves: [], removedScenery: [], settlements: [], deaths: 0, nextId: id,
     born: 0, hatched: 0, simTime: 0, language: {}, log: [] };
   for (const c of creatures) {
     c.journal.push(`I am ${c.name}. The clearing is bright and full of friends.`);
@@ -193,6 +193,8 @@ export function stepWorld(w, dt, particles) {
   if (!w.splats) w.splats = [];
   if (!w.graves) w.graves = [];
   if (!w.settlements) w.settlements = [];
+  if (!w.houses) w.houses = [{id:1,x:COLS-5.2,y:ROWS/2+1.2,name:"Little Hearth"}];
+  if (!w.nextHouseId) w.nextHouseId = Math.max(0,...w.houses.map(h=>h.id||0))+1;
   // The colony's caretakers tidy accident sites: gather the fallen, bury them,
   // clean the blood and move the dangerous rock away.
   for (let i = w.splats.length - 1; i >= 0; i--) {
@@ -234,6 +236,28 @@ export function stepWorld(w, dt, particles) {
 
   for (const c of w.creatures) {
     c.age += dt;
+    // Inside the house, creatures rest but may leave whenever they choose.
+    if (c.insideHouseId) {
+      const house=(w.houses||[]).find(h=>h.id===c.insideHouseId);
+      if (!house) { c.insideHouseId=null; c.state="idle"; }
+      else {
+        c.energy=clamp(c.energy+dt*4.8,0,100);
+        c.hunger=clamp(c.hunger-dt*0.09,0,100);
+        c.social=clamp(c.social-dt*0.12,0,100);
+        c.houseStay=(c.houseStay||0)+dt;
+        const wantsOut=c.hunger<42||c.social<30||c.energy>94
+          ||((c.curiosity||50)>78&&Math.random()<dt*0.035)
+          ||(c.houseStay>35&&Math.random()<dt*0.025);
+        if(wantsOut){
+          c.x=house.x+1.05;c.y=house.y+0.55;
+          c.tx=c.x+rand(-1.5,1.5);c.ty=c.y+rand(-1.5,1.5);
+          c.insideHouseId=null;c.houseStay=0;c.state="idle";
+          c.stateTimer=rand(0.2,1.2);c.goal="step outside and explore";
+          c.bubble="🏡";c.bubbleTimer=1.5;
+        }
+        continue;
+      }
+    }
     c.hunger = clamp(c.hunger - dt * 0.12, 0, 100);
     c.social = clamp(c.social - dt * 0.16, 0, 100);
     c.eggCooldown = Math.max(0, c.eggCooldown - dt);
@@ -284,6 +308,13 @@ export function stepWorld(w, dt, particles) {
         }
       } else if(c.state==="social") {
         reward=w.creatures.some(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<1.8)?0.8:-0.18;
+      } else if(c.state==="house") {
+        const house=(w.houses||[]).find(h=>h.id===c.houseTargetId);
+        if(house){
+          c.x=house.x;c.y=house.y;c.insideHouseId=house.id;c.houseStay=0;
+          c.state="inside";c.stateTimer=0;c.goal="rest inside "+(house.name||"the house");
+          c.bubble="🏠";c.bubbleTimer=2;reward=0.7;
+        }else reward=-0.2;
       } else if(["explore","migrate"].includes(c.lastDecision)) reward=0.45;
       else if(["care","learn"].includes(c.lastDecision)) reward=0.65;
       learnFromOutcome(c,reward);
@@ -890,6 +921,16 @@ function planAutonomously(c, w) {
   if(openSettlement&&crowd>8&&!c.migrationTarget)
     add("join",22+(crowd-8)*2+c.sociability*0.12,{x:openSettlement.x+rand(-1.1,1.1),y:openSettlement.y+rand(-1.1,1.1)},
       "join the growing community at "+openSettlement.name,"wander");
+  // A house is optional: every creature decides whether its comfort is worth the trip.
+  const house=(w.houses||[]).filter(h=>!c.insideHouseId)
+    .sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+  if(house){
+    const distance=Math.hypot(house.x-c.x,house.y-c.y);
+    const homePreference=style.homebody||0.7;
+    const houseScore=(100-c.energy)*0.48+homePreference*18+c.kindness*0.04-distance*3
+      +(c.feelings?.fear||0)*0.22-(c.hunger<35?22:0);
+    add("house",houseScore,{x:house.x,y:house.y},"go inside the house for a rest","house");
+  }
   const nest=(c.memory?.nests||[]).slice().sort((a,b)=>(b.strength||0)-(a.strength||0))[0];
   if(nest && c.feelings.love>35)
     add("home", 12+c.feelings.love*0.38+(nest.strength||0)*12,
@@ -915,6 +956,10 @@ function planAutonomously(c, w) {
   c.brain.lastState=stateKey; c.brain.lastAction=chosen.kind;
   c.planCount=(c.planCount||0)+1;
   c.planTimer=rand(4,8)*(120/(70+c.intelligence));
+  if(chosen.kind==="house") {
+    const house=(w.houses||[]).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+    if(house)c.houseTargetId=house.id;
+  }
   if(chosen.kind==="migrate") {
     c.migrationTarget={x:chosen.target.x,y:chosen.target.y};
     c.bubble="⚑";c.bubbleTimer=2.5;
