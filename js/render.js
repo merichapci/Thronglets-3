@@ -253,6 +253,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
   for (const r of BORDER_ROCKS) if (!removed.has(`rock:${r.seed}`)) ents.push({ d: r.x + r.y, k: "rock", x: r.x, y: r.y, s: r.s * unit * 0.95, seed: r.seed, border: true });
   for (const p of w.placed) ents.push({ d: p.x + p.y, k: p.kind, x: p.x, y: p.y, s: unit * (p.kind === "tree" ? 1 : 0.9), seed: p.seed, dark: false });
   for (const house of (w.houses||[])) ents.push({d:house.x+house.y,k:"house",o:house});
+  for (const structure of (w.technology?.structures||[])) ents.push({d:structure.x+structure.y,k:"technology",o:structure});
   for (const f of w.foods) ents.push({ d: f.x + f.y, k: "food", o: f });
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
   for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
@@ -261,6 +262,27 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
     if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
     else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
     else if (e.k === "house") { const p=project(v,e.o.x,e.o.y); drawHouse(ctx,p.sx,p.sy,unit*1.15,time,(w.creatures||[]).some(c=>c.insideHouseId===e.o.id)); }
+    else if (e.k === "technology") {
+      const p=project(v,e.o.x,e.o.y), scale=unit;
+      ctx.save();ctx.fillStyle="rgba(25,45,34,.28)";
+      ctx.beginPath();ctx.ellipse(p.sx,p.sy+3*scale,13*scale,5*scale,0,0,Math.PI*2);ctx.fill();
+      if(e.o.kind==="farm"){
+        ctx.fillStyle="#79512f";ctx.fillRect(p.sx-10*scale,p.sy-5*scale,20*scale,7*scale);
+        ctx.strokeStyle="#4d8b3e";ctx.lineWidth=2*scale;
+        for(let n=-7;n<=7;n+=7){ctx.beginPath();ctx.moveTo(p.sx+n*scale,p.sy-5*scale);ctx.lineTo(p.sx+(n-2)*scale,p.sy-12*scale);ctx.stroke();}
+        ctx.fillStyle="#e34a58";for(let n=-5;n<=5;n+=10){ctx.beginPath();ctx.arc(p.sx+n*scale,p.sy-9*scale,2.3*scale,0,Math.PI*2);ctx.fill();}
+      } else if(e.o.kind==="windmill"||e.o.kind==="water-wheel"){
+        ctx.fillStyle="#8a623e";ctx.fillRect(p.sx-2*scale,p.sy-18*scale,4*scale,19*scale);
+        ctx.strokeStyle="#e8d6a7";ctx.lineWidth=2*scale;ctx.beginPath();ctx.arc(p.sx,p.sy-17*scale,9*scale,0,Math.PI*2);ctx.stroke();
+        for(let n=0;n<4;n++){const a=n*Math.PI/2+time*.25;ctx.beginPath();ctx.moveTo(p.sx,p.sy-17*scale);ctx.lineTo(p.sx+Math.cos(a)*9*scale,p.sy-17*scale+Math.sin(a)*9*scale);ctx.stroke();}
+      } else {
+        ctx.fillStyle=e.o.kind==="robot"?"#8799a6":"#c7a65b";
+        ctx.fillRect(p.sx-8*scale,p.sy-12*scale,16*scale,12*scale);
+        ctx.fillStyle="#f7e7ae";ctx.fillRect(p.sx-4*scale,p.sy-9*scale,3*scale,3*scale);ctx.fillRect(p.sx+2*scale,p.sy-9*scale,3*scale,3*scale);
+        ctx.strokeStyle="#684f34";ctx.lineWidth=2*scale;ctx.strokeRect(p.sx-8*scale,p.sy-12*scale,16*scale,12*scale);
+      }
+      ctx.restore();
+    }
     else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
     else if(e.o.insideHouseId) { /* hidden while indoors */ }
