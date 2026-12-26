@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=5";
+} from "./world.js?v=6";
 import { drawWorld, project, unproject } from "./render.js?v=4";
 import { portraitSVG } from "./sprite.js?v=4";
 
@@ -307,7 +307,7 @@ function refreshPanel(force) {
       Curiosity ${c.curiosity} · Sociability ${c.sociability} ·
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
       <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
-      ${c.planCount || 0} decisions made</p></div>
+      ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p></div>
     <div><h3>Family & friends</h3><p>Parents: ${esc(parents)}
       ${partner ? `<br>Partner: 💛 ${esc(partner)}` : ""}
       ${kids.length ? `<br>Children: ${esc(kids.join(", "))}` : ""}
