@@ -36,7 +36,7 @@ export function technologyCycle(w,dt){
   if(!blueprint||t.installed.includes(id))continue;
   t.installed.push(id);t.installations++;
   for(const [kind,x,y] of blueprint.structures)t.structures.push({id:id+"-"+kind+"-"+t.structures.length,kind,x,y,inventionId:id});
-  for(const [key,value] of Object.entries(blueprint.effects))t.effects[key]=(t.effects[key]||0)+value;
+  for(const [key,value] of Object.entries(blueprint.effects || {}))t.effects[key]=(t.effects[key]||0)+value;
   for(const spec of (blueprint.robots||[])){
    if(!t.robots.some(r=>r.role===spec.role)){
     t.robots.push({id:"worker-"+spec.role,name:spec.name,role:spec.role,x:12+Math.random()*2,y:10+Math.random()*2,tx:12,ty:10,task:"initialising",taskTimer:0,work:0,cycles:0});
