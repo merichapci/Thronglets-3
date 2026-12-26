@@ -11,7 +11,7 @@ import { ensurePoliticsWorld, politicalCycle, politicalActionBias } from "./poli
 
 export const COLS = 22;
 export const ROWS = 22;
-export const POP_CAP = 80; // protect the clearing from unmanageable crowding
+export const POP_CAP = 60; // protect the clearing from unmanageable crowding
 
 const TRAITS = ["Cheerful", "Curious", "Sleepy", "Brave", "Shy",
   "Playful", "Gentle", "Dreamy", "Bold", "Cuddly"];
@@ -361,10 +361,10 @@ export function stepWorld(w, dt, particles) {
   // families naturally have fewer eggs when food and nearby space are stretched.
   const colonySize = w.creatures.length + w.eggs.length;
   const foodPerCreature = w.foods.length / Math.max(1, w.creatures.length);
-  const populationPressure = colonySize < 45 ? 1
-    : colonySize < 65 ? 0.72
-    : colonySize < 85 ? 0.42
-    : colonySize < 110 ? 0.22 : 0.10;
+  const populationPressure = colonySize < 35 ? 1
+    : colonySize < 45 ? 0.58
+    : colonySize < 52 ? 0.32
+    : colonySize < 58 ? 0.14 : 0.05;
   const foodPressure = foodPerCreature < 0.12 ? 0.55 : foodPerCreature < 0.25 ? 0.78 : 1;
   if (colonySize < POP_CAP && Math.random() < dt * 0.28 * populationPressure * foodPressure) {
     const adults = w.creatures.filter((c) => c.age > 90 && c.eggCooldown <= 0
