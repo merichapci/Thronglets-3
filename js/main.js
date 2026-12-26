@@ -354,6 +354,10 @@ function refreshPanel(force) {
       <p><strong>Who I think I am:</strong> ${esc(c.cognition?.identity?.selfConcept || "I am still learning about myself.")}<br>
       <strong>Life theme:</strong> ${esc(c.cognition?.identity?.lifeTheme || "discovering who I can become")}<br>
       <strong>Personal values:</strong> ${esc((c.cognition?.identity?.values || []).join(" · "))}</p>
+      <p><strong>Self-awareness:</strong> ${Math.round((c.cognition?.selfAwareness?.level || 0)*100)}% · ${esc(c.cognition?.selfAwareness?.lastInsight || "I am beginning to understand myself.")}<br>
+      <strong>What I know about myself:</strong> ${esc((c.cognition?.selfAwareness?.strengths || []).join(", ") || "Still discovering my strengths")}<br>
+      <strong>My limits:</strong> ${esc((c.cognition?.selfAwareness?.limitations || []).join(", ") || "I am still learning where my knowledge ends")}<br>
+      <strong>My needs:</strong> ${esc((c.cognition?.selfAwareness?.perceivedNeeds || []).join(", ") || "No urgent needs noticed")}</p>
       <p><strong>Current inner thought:</strong> ${esc(c.cognition?.innerThought || c.thoughtText || "I wonder…")}<br>
       <strong>Confidence:</strong> ${Math.round((c.cognition?.confidence || 0.5)*100)}% · <strong>Decision review:</strong> ${esc(c.cognition?.lastDecisionReview || "I am still considering my choices.")}</p>
       <p><strong>Beliefs forming:</strong> ${Object.values(c.cognition?.beliefs || {}).slice(0,4).map(b=>esc(b.statement)+" ("+Math.round((b.confidence||0)*100)+"%)").join(" · ") || "I am still gathering evidence."}</p>
