@@ -250,6 +250,7 @@ export function ensureScience(w){
  return w.science;
 }
 export function studyCycle(w,c,dt){
+ theoremCycle(w,c,dt);
  const s=ensureDiscoverySystems(c),science=ensureDiscoveryWorld(w),now=w.simTime||0;
  if(now<(s.nextStudyAt||0))return;
  s.nextStudyAt=now+Math.max(28,82-(c.curiosity||50)*0.42);
@@ -326,4 +327,71 @@ export function studyCycle(w,c,dt){
  }
  if(c.journal){c.journal.push("I studied "+lesson.title+". I wonder: "+lesson.question);if(c.journal.length>35)c.journal.shift();}
  if(w.log){w.log.unshift({text:"🔬 "+c.name+" studied "+lesson.title+" ("+lesson.topic+").",time:now});if(w.log.length>100)w.log.length=100;}
+}
+
+
+// Formal mathematics workshop: bounded polynomial algebra with a proof checker.
+// Expressions are expanded into canonical monomials; a conjecture is accepted
+// only when both sides reduce to exactly the same rational-coefficient polynomial.
+function proofPoly(expr){
+ const add=(a,b)=>{const out=new Map(a);for(const [k,v] of b)out.set(k,(out.get(k)||0)+v);for(const [k,v] of out)if(Math.abs(v)<1e-10)out.delete(k);return out;};
+ const mul=(a,b)=>{const out=new Map();for(const [ka,va] of a)for(const [kb,vb] of b){const powers={};for(const part of [ka,kb])if(part)for(const token of part.split("|")){const [name,n]=token.split("^");powers[name]=(powers[name]||0)+Number(n);}const key=Object.keys(powers).sort().map(k=>k+"^"+powers[k]).join("|");out.set(key,(out.get(key)||0)+va*vb);}return out;};
+ const pow=(a,n)=>{let out=new Map([["",1]]);for(let i=0;i<n;i++)out=mul(out,a);return out;};
+ if(expr.type==="num")return new Map([["",expr.value]]);
+ if(expr.type==="var")return new Map([[expr.name+"^1",1]]);
+ if(expr.type==="add")return add(proofPoly(expr.left),proofPoly(expr.right));
+ if(expr.type==="mul")return mul(proofPoly(expr.left),proofPoly(expr.right));
+ if(expr.type==="pow")return pow(proofPoly(expr.base),expr.power);
+ throw new Error("Unknown proof expression");
+}
+const pv=name=>({type:"var",name}), pn=value=>({type:"num",value}), pa=(left,right)=>({type:"add",left,right}), pm=(left,right)=>({type:"mul",left,right}), pp=(base,power)=>({type:"pow",base,power});
+function proofExprText(e){if(e.type==="var"||e.type==="num")return String(e.name??e.value);if(e.type==="pow")return "("+proofExprText(e.base)+")^"+e.power;return "("+proofExprText(e.left)+(e.type==="add"?" + ":" × ")+proofExprText(e.right)+")";}
+function provePolynomial(left,right){
+ const a=proofPoly(left),b=proofPoly(right),keys=[...new Set([...a.keys(),...b.keys()])].sort();
+ const mismatches=keys.filter(k=>Math.abs((a.get(k)||0)-(b.get(k)||0))>1e-9);
+ return {proved:mismatches.length===0,certificate:{method:"canonical polynomial normalisation",leftTerms:a.size,rightTerms:b.size,checkedMonomials:keys.length,mismatches:mismatches.slice(0,5),leftNormalForm:[...a].sort(),rightNormalForm:[...b].sort()}};
+}
+const THEOREM_SCHEMAS=[
+ {id:"distributive-law",name:"Distributive law",build:([a,b,c])=>[pm(pv(a),pa(pv(b),pv(c))),pa(pm(pv(a),pv(b)),pm(pv(a),pv(c)))],explain:"Multiplying a sum by a factor gives the sum of the products."},
+ {id:"square-of-a-sum",name:"Square of a sum",build:([a,b])=>[pp(pa(pv(a),pv(b)),2),pa(pa(pp(pv(a),2),pm(pn(2),pm(pv(a),pv(b)))),pp(pv(b),2))],explain:"The square of a sum expands to the two squares plus twice their product."},
+ {id:"difference-of-squares",name:"Difference of two squares",build:([a,b])=>[pm(pa(pv(a),pv(b)),pa(pv(a),{type:"mul",left:pn(-1),right:pv(b)})),pa(pp(pv(a),2),pm(pn(-1),pp(pv(b),2)))],explain:"The product of a sum and its matching difference equals the difference of the squares."},
+ {id:"cube-factorisation",name:"Sum of cubes factorisation",build:([a,b])=>[pa(pp(pv(a),3),pp(pv(b),3)),pm(pa(pv(a),pv(b)),pa(pa(pp(pv(a),2),pm(pn(-1),pm(pv(a),pv(b)))),pp(pv(b),2)))],explain:"A sum of cubes factors into a sum times a quadratic expression."},
+ {id:"nested-distribution",name:"Nested distributivity",build:([a,b,c,d])=>[pm(pa(pv(a),pv(b)),pa(pv(c),pv(d))),pa(pa(pm(pv(a),pv(c)),pm(pv(a),pv(d))),pa(pm(pv(b),pv(c)),pm(pv(b),pv(d))))],explain:"Multiplying two sums produces all four pairwise products."}
+];
+export function ensureTheoremWorld(w){
+ w.theorems ||= {attempts:0,proved:0,rejected:0,library:[],lastAttemptAt:0,nextAttemptAt:0};
+ const t=w.theorems;t.library ||= [];
+ for(const k of ["attempts","proved","rejected","lastAttemptAt","nextAttemptAt"])if(!Number.isFinite(t[k]))t[k]=0;
+ return t;
+}
+export function theoremCycle(w,c,dt=0){
+ const t=ensureTheoremWorld(w),now=w.simTime||0,s=ensureScholar(c);
+ if(now<(s.theoremNextAt||0))return null;
+ const mathKnowledge=Object.values(s.knowledge||{}).filter(k=>k.topic==="mathematics").length;
+ if(mathKnowledge<1&&((c.curiosity||50)<65))return null;
+ s.theoremNextAt=now+Math.max(75,190-(c.curiosity||50)*0.7);
+ const schema=THEOREM_SCHEMAS[(t.attempts+c.id)%THEOREM_SCHEMAS.length];
+ const suffix=String((t.attempts%997)+1);
+ const vars=["a","b","c","d"].map(x=>x+suffix);
+ const [left,right]=schema.build(vars);
+ t.attempts++;
+ const result=provePolynomial(left,right);
+ const title=schema.name+" (instance "+suffix+")";
+ if(result.proved){
+  const key=schema.id+":"+suffix;
+  if(!t.library.some(x=>x.key===key)){
+   const theorem={key,id:schema.id,title,statement:proofExprText(left)+" = "+proofExprText(right),explanation:schema.explain,provedBy:c.name,contributors:[c.id],time:now,certificate:result.certificate,method:"symbolic polynomial identity checker"};
+   t.library.push(theorem);if(t.library.length>100)t.library.shift();t.proved++;
+   if(c.scholar){c.scholar.theorems ||= {attempts:0,proved:0,shared:0};c.scholar.theorems.proved++;}
+   if(w.log){w.log.unshift({text:"📐 "+c.name+" independently derived and formally verified "+title+".",time:now});if(w.log.length>100)w.log.length=100;}
+   for(const peer of (w.creatures||[]).filter(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<3).slice(0,2)){
+    const ps=ensureScholar(peer);ps.theoremKnowledge ||= [];
+    if(!ps.theoremKnowledge.includes(key)){ps.theoremKnowledge.push(key);if(ps.theoremKnowledge.length>40)ps.theoremKnowledge.shift();if(c.scholar){c.scholar.theorems.shared++;}}
+    if(!theorem.contributors.includes(peer.id))theorem.contributors.push(peer.id);
+   }
+   return theorem;
+  }
+ } else t.rejected++;
+ if(c.scholar){c.scholar.theorems ||= {attempts:0,proved:0,shared:0};c.scholar.theorems.attempts++;}
+ return null;
 }
