@@ -37,7 +37,7 @@ export function makeMathExercise(){
  else if(kind==="subtraction"){a=r(35,99);b=r(11,a-1);answer=a-b;question=a+" − "+b+" = ?";working="Find the difference: "+a+" − "+b+" = "+answer+".";}
  else if(kind==="multiplication"){a=r(2,12);b=r(2,12);answer=a*b;question=a+" × "+b+" = ?";working="Count "+a+" groups of "+b+": "+a+" × "+b+" = "+answer+".";}
  else if(kind==="division"){b=r(2,12);answer=r(2,12);a=b*answer;question=a+" ÷ "+b+" = ?";working="Share "+a+" into "+b+" equal groups: "+a+" ÷ "+b+" = "+answer+".";}
- else if(kind==="fractions"){a=r(1,4);answer=a/4;question:"";question="What is "+a+"/4 as a decimal?";working=a+"/4 means "+a+" divided by 4, which is "+answer+".";}
+ else if(kind==="fractions"){a=r(1,4);answer=a/4;question="What is "+a+"/4 as a decimal?";working=a+"/4 means "+a+" divided by 4, which is "+answer+".";}
  else if(kind==="algebra"){a=r(2,15);b=r(3,18);answer=b-a;question="If x + "+a+" = "+b+", what is x?";working="Subtract "+a+" from both sides: x = "+b+" − "+a+" = "+answer+".";}
  else if(kind==="geometry"){a=r(25,80);b=r(25,80);answer=180-a-b;question="A triangle has angles "+a+"° and "+b+"°. What is the third angle?";working="Angles in a triangle total 180°: 180 − "+a+" − "+b+" = "+answer+"°.";}
  else if(kind==="sequence"){a=r(2,9);b=r(2,7);answer=a+4*b;question:"";question="Continue the sequence "+[a,a+b,a+2*b,a+3*b].join(", ")+", __";working="The pattern adds "+b+" each time, so the next term is "+answer+".";}
