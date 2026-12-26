@@ -68,7 +68,7 @@ function drawRock(ctx, sx, sy, s, seed) {
   }
 }
 
-function drawCreature(ctx, sx, sy, s, c, time, selected, caretakerLooking) {
+function drawCreature(ctx, sx, sy, s, c, time, selected, caretakerLooking, showBubble = true) {
   const grow = c.age < 90 ? 0.58 + (c.age / 90) * 0.42 : 1;
   const px = Math.max(s * 0.68, 0.92) * grow;
   const moving = !caretakerLooking && c.state !== "idle" && c.state !== "sleep";
@@ -117,21 +117,29 @@ function drawCreature(ctx, sx, sy, s, c, time, selected, caretakerLooking) {
     ctx.fillText(indicator[0], sx + spriteW * 0.34,
       sy - bob - spriteH - 4 * px + Math.sin(time * 3 + c.id) * 1.5);
   }
-  if (c.bubbleTimer > 0 && c.bubble) {
+  if (showBubble && c.bubbleTimer > 0 && c.bubble) {
     const text = c.bubble;
     ctx.font = `bold ${Math.max(9, 6.2 * px)}px ui-monospace, monospace`;
-    const bw = Math.max(14, ctx.measureText(text).width + 10);
-    const bh = Math.max(13, 9 * px);
-    const bx = clamp(sx + spriteW * 0.3, bw / 2 + 2, ctx.canvas.clientWidth - bw / 2 - 2);
-    const by = sy - bob - spriteH - bh * 0.7;
-    ctx.fillStyle = c.thought ? "rgba(240,246,255,0.95)" : "rgba(255,255,252,0.95)";
-    ctx.strokeStyle = "rgba(90,90,90,0.5)"; ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, c.thought ? bh / 2 : 3.5);
-    ctx.fill(); ctx.stroke();
+    const maxWidth = Math.max(72, Math.min(148, ctx.canvas.clientWidth - 28));
+    const words = text.split(/\s+/), lines = [];
+    let line = "";
+    for (const word of words) {
+      const candidate = line ? line + " " + word : word;
+      if (line && ctx.measureText(candidate).width > maxWidth - 16) { lines.push(line); line = word; }
+      else line = candidate;
+    }
+    if (line) lines.push(line);
+    while (lines.length > 3) lines.pop();
+    const bw = Math.min(maxWidth, Math.max(28, ...lines.map(part => ctx.measureText(part).width + 16)));
+    const lineHeight = Math.max(11, 7.2 * px), bh = Math.max(16, lines.length * lineHeight + 8);
+    const bx = clamp(sx, bw / 2 + 4, ctx.canvas.clientWidth - bw / 2 - 4);
+    const by = Math.max(bh / 2 + 4, sy - bob - spriteH - bh * 0.7);
+    ctx.fillStyle = c.thought ? "rgba(240,246,255,0.96)" : "rgba(255,255,252,0.96)";
+    ctx.strokeStyle = "rgba(40,60,48,0.65)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = text.includes("♥") ? "#ff5d85" : "#4a5a4a";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(text, bx, by + 0.5);
+    lines.forEach((part, i) => ctx.fillText(part, bx, by - (lines.length - 1) * lineHeight / 2 + i * lineHeight, bw - 12));
   }
 }
 
@@ -225,6 +233,14 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
       ctx.closePath(); ctx.fill();
     }
   }
+  // A continuous water ribbon ties the diamond tiles into one river.
+  ctx.save(); ctx.strokeStyle = "#2459d9"; ctx.lineWidth = Math.max(7, v.tw * 0.34);
+  ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+  for (let y = 0; y <= ROWS; y += 0.25) {
+    const p = project(v, riverCenter(y), y);
+    if (y === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy);
+  }
+  ctx.stroke(); ctx.strokeStyle = "rgba(112,174,255,0.42)"; ctx.lineWidth = Math.max(1.5, v.tw * 0.055); ctx.stroke(); ctx.restore();
   ctx.fillStyle = "rgba(140,190,255,0.75)";
   for (let y = 0; y < ROWS; y++) {
     const { sx, sy } = project(v, riverCenter(y + 0.5) + (hash(y * 5) - 0.5) * 0.8, y + 0.5);
@@ -259,6 +275,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
   for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
   ents.sort((a, b) => a.d - b.d);
+  let visibleThoughtBubbles = 0;
   for (const e of ents) {
     if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
     else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
@@ -297,7 +314,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
     else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
     else if(e.o.insideHouseId) { /* hidden while indoors */ }
-    else { const p = project(v, e.o.x, e.o.y); drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId, caretakerLooking); }
+    else { const p = project(v, e.o.x, e.o.y); const showBubble = e.o.bubbleTimer > 0 && visibleThoughtBubbles < 5; if (showBubble) visibleThoughtBubbles++; drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId, caretakerLooking, showBubble); }
   }
   // Small signs mark communities the Thronglets founded on their own.
   for(const settlement of (w.settlements||[])) {
