@@ -48,7 +48,8 @@ function knowledgeProfile(w){
   }
  }
  const fields=new Set(Object.entries(counts).filter(([,n])=>n>=1).map(([topic])=>TOPIC_FIELDS[topic]).filter(Boolean));
- const connections=new Set((w.science?.interdisciplinary||[]).map(x=>x.id));\n return {count:mastered.size,fields,counts,connections};
+ const connections=new Set((w.science?.interdisciplinary||[]).map(x=>x.id));
+ return {count:mastered.size,fields,counts,connections};
 }
 export function inventionCycle(w,c){
  const s=ensureInventionWorld(w),inv=ensureInventor(c),now=w.simTime||0;
