@@ -37,16 +37,16 @@ let lastCaretakerSignal = -Infinity;
 function startCaretakerLook() {
   const now = performance.now();
   // pageshow and visibilitychange can fire together; treat them as one return.
-  if (now - lastCaretakerSignal < 1200) return;
+  if (now - lastCaretakerSignal < 1200) return false;
   lastCaretakerSignal = now;
   caretakerLookUntil = now + 2000;
   dirty = true;
+  return true;
 }
 
 function caretakerReturned() {
   if (document.visibilityState !== "visible") return;
-  startCaretakerLook();
-  recordCaretakerVisit(world);
+  if (startCaretakerLook()) recordCaretakerVisit(world);
   catchUpWhileAway();
 }
 
@@ -328,6 +328,10 @@ function refreshPanel(force) {
       Kindness ${c.kindness} · Bravery ${c.bravery}</p>
       <p><strong>Autonomous mind:</strong> ${esc(c.lastDecision || "thinking")} ·
       ${c.planCount || 0} decisions made · ${c.brain?.learned || 0} lessons learned</p>
+      <p><strong>Caretaker relationship:</strong> ${Math.round(c.caretakerBond?.bond || 0)} bond ·
+      ${Math.round(c.caretakerBond?.familiarity || 0)} familiarity
+      <br><strong>What I remember:</strong> ${esc(c.caretakerBond?.lastReaction || "I am still getting to know the caretaker.")}
+      ${c.caretakerExpectation ? `<br><strong>I have learned:</strong> ${esc(c.caretakerExpectation)}` : ""}</p>
       <p><strong>Why I chose this:</strong> ${esc(c.plan?.reason || "I am weighing my options.")}</p></div>
     ${c.plan ? `<div><h3>My current plan</h3>
       <p><strong>Goal:</strong> ${esc(c.plan.goal || c.goal || "Deciding")}
