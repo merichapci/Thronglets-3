@@ -594,7 +594,9 @@ export function ensureMind(w) {
   if (w.deaths === undefined) w.deaths = 0;
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   ensureScience(w);
+  ensureWorkshopWorld(w);
   for (const c of w.creatures) {
+    ensureWorkshopCreature(c);
     c.feelings ||= {joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0};
     for (const [key,value] of Object.entries({joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0})) {
       if (!Number.isFinite(c.feelings[key])) c.feelings[key]=value;
@@ -1155,6 +1157,7 @@ function stepMind(w, dt, particles) {
     evolutionCycle(c,w,dt);
     emotionalCycle(c,w,dt);
     studyCycle(w,c,dt);
+    workshopCycle(w,c,dt);
     // Feelings drift toward what life is actually like right now.
     f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
     if ((c.griefTimer || 0) > 0) c.griefTimer = Math.max(0, c.griefTimer - dt);
