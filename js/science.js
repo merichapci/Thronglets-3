@@ -295,7 +295,8 @@ export function studyCycle(w,c,dt){
   .filter(o=>!o.scholar?.knowledge?.[lesson.id]||o.scholar.knowledge[lesson.id].mastery<old.mastery);
  if(peer.length&&Math.random()<0.28){
   const other=peer[Math.floor(Math.random()*peer.length)],os=ensureScholar(other);
-  os.knowledge[lesson.id]={...old,mastery:Math.max(1,old.mastery-1),evidence:1,lastStudied:now,learnedFrom:c.id};\n  ensureDiscoverySystems(other).teaching.lessons++;ensureDiscoverySystems(c).teaching.learners++;ensureDiscoveryWorld(w).teachingCount++;
+  os.knowledge[lesson.id]={...old,mastery:Math.max(1,old.mastery-1),evidence:1,lastStudied:now,learnedFrom:c.id};
+  ensureDiscoverySystems(other).teaching.lessons++;ensureDiscoverySystems(c).teaching.learners++;ensureDiscoveryWorld(w).teachingCount++;
   os.lastLesson=lesson.id;science.sharedLessons++;
  }
  if(lesson.topic==="mathematics"){
