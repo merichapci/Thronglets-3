@@ -1,3 +1,4 @@
+import { ensureCognition, cognitiveCycle, cognitiveActionBias } from "./cognition.js?v=1";
 // World model + simulation: autonomous Thronglets that wander, group up,
 // chat, forage, sleep, lay eggs and reproduce in the isometric clearing.
 
@@ -582,6 +583,7 @@ export function ensureMind(w) {
   if (w.deaths === undefined) w.deaths = 0;
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   for (const c of w.creatures) {
+    ensureCognition(c);
     c.brain ||= { q: {}, learned: 0, lastState: null, lastAction: null, lastReward: 0 };
     c.brain.q ||= {}; c.brain.learned ||= 0; c.brain.actionStats ||= {}; c.brain.skills ||= {}; c.brain.explored ||= []; c.brain.strategyGenes ||= {};
     if (c.griefTimer === undefined) c.griefTimer = 0;
@@ -968,7 +970,8 @@ function planReason(c, kind) {
     const inheritedCulture=(c.brain.strategyGenes[kind]||0)*6;
     const localCulture=cultureFor(w,c).values[kind]||0;
     const planBonus=c.plan && c.plan.kind===kind && c.plan.status!=="complete" ? 13 : 0;
-    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus-repetitionPenalty;
+    const cognitiveBias=cognitiveActionBias(c,kind);
+    const adjusted=score+learned+skill+uncertainty+learnedPreference+styleBonus+inheritedCulture+localCulture*4+planBonus+cognitiveBias-repetitionPenalty;
     if (Number.isFinite(adjusted) && target) scores.push({kind,score:adjusted,target,goal,state});
   };
   const food = w.foods.filter(f => !isRiver(f.x,f.y))
@@ -1103,6 +1106,7 @@ function stepMind(w, dt, particles) {
   ensureMind(w);
   for (const c of w.creatures) {
     const f = c.feelings;
+    cognitiveCycle(c,w,dt);
     // Feelings drift toward what life is actually like right now.
     f.loneliness = clamp(f.loneliness + (c.social < 35 ? dt * 2.4 : -dt * 3), 0, 100);
     if ((c.griefTimer || 0) > 0) c.griefTimer = Math.max(0, c.griefTimer - dt);
@@ -1187,7 +1191,7 @@ function stepMind(w, dt, particles) {
         else if (f.loneliness > 62) think(c, "Where is everyone? I miss them.");
         else if (c.hunger < 28) think(c, "My tummy is rumbling…");
         else if (f.gratitude > 55) think(c, "The caretaker is kind. Thank you.");
-        else think(c, THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)](c));
+        else think(c, c.cognition?.innerThought || THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)](c));
       }
     }
 
