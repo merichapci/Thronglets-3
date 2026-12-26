@@ -1,7 +1,7 @@
 import { ensureCognition, cognitiveCycle, cognitiveActionBias, cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage } from "./cognition.js?v=4";
 import { ensureEvolution, evolutionCycle, evolutionActionBias, evolutionOutcome } from "./evolution.js?v=2";
 import { ensureEmotion, emotionalCycle } from "./emotion.js?v=1";
-import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=9";
+import { ensureScholar, ensureScience, studyCycle } from "./science.js?v=11";
 import { ensureWorkshopWorld, ensureWorkshopCreature, workshopCycle } from "./workshop.js?v=1";
 import { ensureInventionWorld, ensureInventor, inventionCycle } from "./inventions.js?v=1";
 import { ensureTechnologyWorld, technologyCycle } from "./technology.js?v=2";
