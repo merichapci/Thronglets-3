@@ -181,7 +181,9 @@ export function studyCycle(w,c,dt){
   science.discoveries.push({lesson:lesson.id,title:lesson.title,topic:lesson.topic,by:c.name,time:now});
   if(science.discoveries.length>24)science.discoveries.shift();
  }
- // Build new questions by connecting learned subjects and observing colony conditions.\n discoveryCycle(w,c);\n // Nearby peers can learn a known lesson through conversation, not instant omniscience.
+ // Build new questions by connecting learned subjects and observing colony conditions.
+ discoveryCycle(w,c);
+ // Nearby peers can learn a known lesson through conversation, not instant omniscience.
  const peer=w.creatures.filter(o=>o.id!==c.id&&Math.hypot(o.x-c.x,o.y-c.y)<2.2)
   .filter(o=>!o.scholar?.knowledge?.[lesson.id]||o.scholar.knowledge[lesson.id].mastery<old.mastery);
  if(peer.length&&Math.random()<0.28){
