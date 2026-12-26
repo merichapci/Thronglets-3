@@ -3,6 +3,7 @@ import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
 import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
+import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -124,5 +125,25 @@ assert.ok(firstProgram.tests.some(t=>!t.passed)&&firstProgram.tests.some(t=>t.pa
 assert.ok(coder.workshop.bugsFixed>0&&codingWorld.workshop.bugsFound>0,"individual and colony progress is recorded");
 const codingSave=JSON.parse(JSON.stringify(codingWorld));ensureMind(codingSave);
 assert.ok(ensureWorkshopWorld(codingSave).projects.length>0,"coding projects survive save migration");
+
+// Collaborative invention pipeline: research unlocks designs, prototypes are
+// tested, failures are revised, and the shared technology library persists.
+const inventionWorld=ensureMind(seedWorld());
+const inventor=inventionWorld.creatures[0];
+inventionWorld.simTime=1000;
+inventor.scholar.knowledge["engineering-basics"]={topic:"engineering",mastery:3,evidence:3,title:"Engineering"};
+inventor.scholar.knowledge["physics-basics"]={topic:"physics",mastery:3,evidence:3,title:"Physics"};
+inventor.scholar.knowledge["computing-basics"]={topic:"computer science",mastery:3,evidence:3,title:"Computing"};
+for(let i=0;i<12;i++)inventor.scholar.knowledge["research-"+i]={topic:i%2?"engineering":"physics",mastery:2,evidence:2,title:"Research "+i};
+ensureInventionWorld(inventionWorld);
+ensureInventor(inventor).nextAt=0;
+const invention=inventionCycle(inventionWorld,inventor);
+assert.ok(invention,"research unlocks an invention project");
+assert.equal(invention.status,"invented and tested","the prototype completes its test cycle");
+assert.ok(invention.versions.some(v=>v.passed),"the invention has a passing design version");
+assert.ok(inventionWorld.inventions.library.some(x=>x.id===invention.inventionId),"successful inventions enter the shared technology library");
+const inventionSave=JSON.parse(JSON.stringify(inventionWorld));ensureMind(inventionSave);
+assert.ok(ensureInventionWorld(inventionSave).library.length>0,"inventions survive save migration");
+assert.ok(INVENTIONS.length>=12,"the technology roadmap includes multiple eras");
 
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
