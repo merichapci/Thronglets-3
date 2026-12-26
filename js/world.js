@@ -574,6 +574,14 @@ export function dominantFeeling(c) {
 }
 
 export function ensureMind(w) {
+  // Normalise the world container before any simulation system reads it.
+  w.creatures ||= [];
+  w.eggs ||= [];
+  w.foods ||= [];
+  w.placed ||= [];
+  w.removedScenery ||= [];
+  w.simTime = Number.isFinite(w.simTime) ? w.simTime : 0;
+  w.nextId = Number.isFinite(w.nextId) ? w.nextId : Math.max(0,...w.creatures.map(c=>c.id||0),...w.eggs.map(e=>e.id||0))+1;
   // Upgrade existing saved colonies with the house introduced in v10.
   if (!Array.isArray(w.houses)) w.houses = [{ id: 1, x: COLS - 5.2, y: ROWS / 2 + 1.2, name: "Little Hearth" }];
   if (w.nextHouseId === undefined) w.nextHouseId = Math.max(0, ...w.houses.map(h => h.id || 0)) + 1;
@@ -587,6 +595,18 @@ export function ensureMind(w) {
   w.caretaker ||= { visits: 0, familiarity: 0, lastVisitAt: 0, routineCounts: {}, learnedRoutine: null, discussions: 0 };
   ensureScience(w);
   for (const c of w.creatures) {
+    c.feelings ||= {joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0};
+    for (const [key,value] of Object.entries({joy:50,love:20,fear:0,sadness:0,loneliness:20,wonder:40,pride:20,jealousy:0,comfort:50,gratitude:0})) {
+      if (!Number.isFinite(c.feelings[key])) c.feelings[key]=value;
+    }
+    c.memory ||= {food:[],nests:[],danger:[],player:[],events:[]};
+    for (const key of ["food","nests","danger","player","events"]) c.memory[key] ||= [];
+    c.words ||= {};
+    c.friends ||= {};
+    c.children ||= [];
+    c.parents ||= [];
+    c.journal ||= [];
+    c.name ||= "Little One";
     const mind=ensureCognition(c);
     mind.worldModel.transitions ||= [];
     mind.autobiography.chapters ||= []; mind.autobiography.themes ||= {};
