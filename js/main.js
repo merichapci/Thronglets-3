@@ -11,6 +11,18 @@ import { drawWorld, project, unproject } from "./render.js?v=17";
 import { portraitSVG } from "./sprite.js?v=5";
 
 const SAVE_KEY = "thronglets-3-world-v1";
+const MAX_OFFLINE_SIMULATION_STEPS = 120;
+const MAX_OFFLINE_PAIR_CHECKS = 500000;
+
+function offlineStepCount(elapsedSeconds) {
+  const population = Math.max(1, world?.creatures?.length || 1);
+  const workBound = Math.floor(MAX_OFFLINE_PAIR_CHECKS / (population * population));
+  return Math.max(0, Math.min(
+    Math.floor(Math.min(elapsedSeconds, 86400) / 5),
+    MAX_OFFLINE_SIMULATION_STEPS,
+    workBound,
+  ));
+}
 const TOOL_HINTS = {
   inspect: "Tap a Thronglet to meet it",
   feed: "Tap the grass to drop berries",
@@ -83,14 +95,13 @@ function load() {
       if (elapsed > 2) {
         const before = world.creatures.length;
         const awaySeconds = Math.min(elapsed, 86400);
-        const steps = Math.floor(awaySeconds / 5);
+        const steps = offlineStepCount(awaySeconds);
         for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
         advanceCivilisationHistory(world, elapsed);
         const gained = world.creatures.length - before;
-        const mins = Math.round(Math.min(elapsed, 86400) / 60);
         awayNote = gained > 0
-          ? `While you were away (${mins} min), ${gained} new Thronglet${gained === 1 ? "" : "s"} hatched!`
-          : `Welcome back! The Thronglets kept busy for ${mins} min.`;
+          ? `While you were away, ${gained} new Thronglet${gained === 1 ? "" : "s"} hatched!`
+          : "Welcome back! Your colony has been safely caught up.";
         colonyLog(world, `👋 The caretaker returned after ${mins} min.`);
         lastSavedAt = Date.now();
         for (const c of world.creatures.slice(0, 6)) {
@@ -139,13 +150,12 @@ function catchUpWhileAway() {
   if (!world || elapsed < 3) return;
   const simulated = Math.min(elapsed, 86400);
   advanceCivilisationHistory(world, elapsed);
-  const steps = Math.floor(simulated / 5);
+  const steps = offlineStepCount(simulated);
   for (let i = 0; i < steps; i++) stepWorld(world, 5, null);
   lastSavedAt = now;
   dirty = true;
   save();
-  const mins = Math.round(simulated / 60);
-  toast(`Welcome back! Your colony caught up by ${mins} min while you were away.`);
+  toast("Welcome back! Your colony has been safely caught up.");
   refreshBadge();
 }
 
