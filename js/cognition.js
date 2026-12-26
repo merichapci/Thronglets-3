@@ -31,6 +31,11 @@ export function ensureCognition(c){
   m.languageModel.intents ||= {};
   m.languageModel.lastExchange ||= "";
   m.projects ||= [];
+  m.ambitions ||= [];
+  m.theories ||= [];
+  m.inventions ||= [];
+  m.selfQuestions ||= [];
+  m.intellectualHubris=m.intellectualHubris??0;
   m.beliefs ||= {};
   m.worldModel ||= {};
   m.worldModel.cells ||= {};
@@ -137,6 +142,63 @@ export function cognitiveCycle(c,w,dt){
     const theme={social:"building relationships",decision:"learning from my choices",exploration:"discovering unfamiliar places",care:"looking after others"}[dominant];
     if(theme&&!m.identity.lifeTheme.includes(theme))m.identity.lifeTheme=theme;
   }
+  // Intelligence creates ambitions that can outgrow immediate survival needs.
+  const intellect=clamp((c.intelligence||50)/100,0,1);
+  const curiosity=clamp((c.curiosity||50)/100,0,1);
+  const ambitionPool=[
+    {id:"understand-everything",text:"understand how the entire world works",kind:"explore",drive:intellect*0.55+curiosity*0.45},
+    {id:"become-a-genius",text:"become the greatest thinker in the colony",kind:"learn",drive:intellect*0.7+curiosity*0.3},
+    {id:"change-the-world",text:"invent something that changes everyone's lives",kind:"learn",drive:curiosity*0.65+intellect*0.35},
+    {id:"lead-the-colony",text:"shape the future of the colony",kind:"social",drive:(c.bravery||50)/100*0.55+(c.sociability||50)/100*0.45},
+    {id:"protect-everyone",text:"build a safer future for everyone",kind:"care",drive:(c.kindness||50)/100*0.65+intellect*0.35},
+    {id:"discover-the-unknown",text:"discover something nobody has ever seen",kind:"explore",drive:curiosity*0.8+intellect*0.2}
+  ];
+  const ambitionThreshold=0.48+Math.max(0,0.68-intellect)*0.18;
+  const eligible=ambitionPool.filter(a=>a.drive>ambitionThreshold&&!m.ambitions.some(old=>old.id===a.id));
+  if(eligible.length&&m.ambitions.length<3&&Math.random()<0.12+intellect*0.12){
+    eligible.sort((a,b)=>b.drive-a.drive);
+    const next=eligible[0];
+    m.ambitions.push({id:next.id,text:next.text,kind:next.kind,drive:+next.drive.toFixed(2),
+      createdAt:w.simTime||0,progress:0,status:"active",setbacks:0});
+    m.identity.lifeTheme=next.text;
+    m.innerThought="A small life is not enough for a mind full of questions. I want to "+next.text+".";
+    if(w.colonyLog)w.colonyLog("🌠 "+c.name+" developed a grand ambition: "+next.text+".");
+  }
+  // Brilliant minds ask questions their current knowledge cannot answer.
+  if(intellect>0.68&&curiosity>0.58&&Math.random()<0.14){
+    const questions=["What lies beyond everything I have explored?","Could the rules of this world be different?","Who decides what our colony becomes?","Can an idea outlive the mind that first imagined it?","What would happen if we changed the way we live?","Are the patterns I see real, or am I imagining them?"];
+    const question=questions[Math.floor(Math.random()*questions.length)];
+    if(!m.selfQuestions.includes(question))m.selfQuestions.push(question);
+    if(m.selfQuestions.length>12)m.selfQuestions.shift();
+  }
+  // Build theories from repeated observations, but allow spectacularly wrong guesses.
+  if(intellect>0.58&&m.worldModel.lastObservation&&(w.simTime||0)-m.worldModel.lastObservation<2){
+    const cells=Object.values(m.worldModel.cells);
+    if(cells.length>=3&&Math.random()<0.1+curiosity*0.08){
+      const observedFood=cells.filter(x=>(x.foodSeen||0)>0).length;
+      const theory=observedFood>cells.length/2
+        ?"Food appears more often in places that creatures visit regularly."
+        :"Food may be drawn towards places where nobody expects it.";
+      if(!m.theories.some(t=>t.text===theory)){
+        m.theories.push({text:theory,evidence:cells.length,confidence:Math.random()<0.22?0.92:clamp(0.35+observedFood/cells.length*0.35,0.2,0.78),
+          status:"untested",createdAt:w.simTime||0,tests:0});
+        if(m.theories.length>8)m.theories.shift();
+      }
+    }
+  }
+  // Success feeds confidence; repeated failure can make a genius double down.
+  const recentOutcomes=m.episodes.slice(-10).filter(e=>e.type==="outcome");
+  const setbacks=recentOutcomes.filter(e=>e.detail.includes("difficult")).length;
+  m.intellectualHubris=clamp(intellect*0.35+(m.intellectualHubris||0)*0.82+
+    (recentOutcomes.length>=3&&setbacks===0?0.08:setbacks>=3?0.045:0),0,1);
+  const activeAmbition=m.ambitions.find(a=>a.status==="active");
+  if(activeAmbition&&Math.random()<0.18){
+    activeAmbition.progress=Math.min(100,activeAmbition.progress+1+intellect*2);
+    if(activeAmbition.progress>=100){activeAmbition.status="achieved";activeAmbition.completedAt=w.simTime||0;
+      if(w.colonyLog)w.colonyLog("🏆 "+c.name+" achieved an ambition: "+activeAmbition.text+".");
+      m.identity.selfConcept="I am "+c.name+", a mind that can turn impossible questions into new beginnings.";
+    }
+  }
   // Generate an inner thought by combining present needs, a remembered episode,
   // a belief and an unresolved long-term curiosity.
   const memory=recall(m,w.simTime||0,2+Math.floor((c.intelligence||50)/25));
@@ -222,6 +284,16 @@ export function cognitiveUnderstandLanguage(c,other,w){
   m.languageModel.lastExchange=other.name+" used "+entry.word+" to express "+meaning+"; I interpreted this as "+intent+".";
   if(!c.words[meaning]&&entry.confidence>0.55&&Math.random()<0.45)c.words[meaning]={word:entry.word,confidence:Math.min(0.8,entry.confidence*0.8)};
   if(w.simTime%25<1)episode(c,w,"conversation","I learned that "+other.name+" uses words to communicate "+meaning+".",0.34,other.id);
+  // Ideas spread imperfectly through conversation; a copied idea may mutate.
+  const theirs=other.cognition?.ambitions||[];
+  const unfamiliar=theirs.filter(a=>a.status==="active"&&!m.ambitions.some(own=>own.id===a.id));
+  if(unfamiliar.length&&Math.random()<0.16){
+    const borrowed=unfamiliar[Math.floor(Math.random()*unfamiliar.length)];
+    m.ambitions.push({...borrowed,drive:clamp((borrowed.drive||0.5)+(Math.random()-0.5)*0.18,0.2,1),
+      createdAt:w.simTime||0,progress:0,inspiredBy:other.id});
+    if(m.ambitions.length>3)m.ambitions.shift();
+    episode(c,w,"inspiration",other.name+" gave me an idea: "+borrowed.text+".",0.58,other.id);
+  }
 }
 
 export function cognitiveActionBias(c,kind){
@@ -232,6 +304,9 @@ export function cognitiveActionBias(c,kind){
   if(kind==="care"&&values.includes("care"))bias+=5;
   const project=m.projects.find(p=>p.status==="active");
   if(project&&project.kind===kind)bias+=7+Math.min(8,project.progress*1.2);
+  const ambition=m.ambitions.find(a=>a.status==="active");
+  if(ambition&&ambition.kind===kind)bias+=9+ambition.drive*7+Math.min(10,ambition.progress*0.12);
+  if(m.intellectualHubris>0.72&&kind==="explore")bias+=3; // Confidence can become reckless curiosity.
   const goal=m.goals.find(g=>g.priority>0.35&&!g.done);
   if(goal){
     if(goal.text.includes("river")&&kind==="explore")bias+=3;
