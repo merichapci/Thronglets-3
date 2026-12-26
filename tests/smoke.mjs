@@ -4,6 +4,7 @@ import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage,
 import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
+import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -145,5 +146,23 @@ assert.ok(inventionWorld.inventions.library.some(x=>x.id===invention.inventionId
 const inventionSave=JSON.parse(JSON.stringify(inventionWorld));ensureMind(inventionSave);
 assert.ok(ensureInventionWorld(inventionSave).library.length>0,"inventions survive save migration");
 assert.ok(INVENTIONS.length>=12,"the technology roadmap includes multiple eras");
+const techWorld=ensureMind(seedWorld());
+const techState=ensureTechnologyWorld(techWorld);
+techWorld.inventions.library.push({id:"seed-farm",name:"Seed farming",field:"agriculture",era:1,benefit:"steadier food production"});
+techWorld.inventions.library.push({id:"windmill",name:"Windmill",field:"energy",era:2,benefit:"renewable mechanical energy"});
+technologyCycle(techWorld,1);
+assert.ok(techState.installed.includes("seed-farm")&&techState.installed.includes("windmill"),"completed inventions install working technology");
+assert.ok(techState.structures.some(x=>x.kind==="farm")&&techState.structures.some(x=>x.kind==="windmill"),"working inventions create visible world structures");
+assert.ok(techState.effects.energyEfficiency>0,"windmill technology improves colony energy efficiency");
+const beforeFarm=techWorld.foods.length;
+techState.farmTimer=0;
+technologyCycle(techWorld,20);
+assert.ok(techWorld.foods.length>beforeFarm,"seed farms generate food in the simulated world");
+techWorld.inventions.library.push({id:"robot-arm",name:"Programmable robot arm",field:"robotics",era:4,benefit:"automated precision work"});
+technologyCycle(techWorld,1);
+assert.ok(techState.effects.cleanupSpeed>0,"robot technology improves world cleanup");
+const techSave=JSON.parse(JSON.stringify(techWorld));ensureMind(techSave);
+assert.ok(ensureTechnologyWorld(techSave).installed.includes("seed-farm"),"installed technology survives save migration");
+
 
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
