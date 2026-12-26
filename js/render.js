@@ -275,7 +275,6 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
   for (const e of w.eggs) ents.push({ d: e.x + e.y, k: "egg", o: e });
   for (const c of w.creatures) ents.push({ d: c.x + c.y, k: "creature", o: c });
   ents.sort((a, b) => a.d - b.d);
-  let visibleThoughtBubbles = 0;
   for (const e of ents) {
     if (e.k === "tree") { const p = project(v, e.x, e.y); drawTree(ctx, p.sx, p.sy, e.s, e.seed, e.dark); }
     else if (e.k === "rock") { const p = project(v, e.x, e.y); drawRock(ctx, p.sx, p.sy, e.s, e.seed); }
@@ -314,7 +313,7 @@ export function drawWorld(ctx, v, w, particles, time, selectedId, caretakerLooki
     else if (e.k === "food") { const p = project(v, e.o.x, e.o.y); drawFood(ctx, p.sx, p.sy, unit * 1.15, e.o.id); }
     else if (e.k === "egg") { const p = project(v, e.o.x, e.o.y); drawEgg(ctx, p.sx, p.sy, unit * 1.2, e.o); }
     else if(e.o.insideHouseId) { /* hidden while indoors */ }
-    else { const p = project(v, e.o.x, e.o.y); const showBubble = e.o.bubbleTimer > 0 && visibleThoughtBubbles < 5; if (showBubble) visibleThoughtBubbles++; drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId, caretakerLooking, showBubble); }
+    else { const p = project(v, e.o.x, e.o.y); const showBubble = e.o.bubbleTimer > 0; drawCreature(ctx, p.sx, p.sy, unit * 0.92, e.o, time, e.o.id === selectedId, caretakerLooking, showBubble); }
   }
   // Small signs mark communities the Thronglets founded on their own.
   for(const settlement of (w.settlements||[])) {
