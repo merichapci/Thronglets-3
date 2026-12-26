@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer } from "../js/science.js";
+import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
@@ -38,6 +38,21 @@ delete legacy.science;
 ensureMind(legacy);
 checkWorld(legacy);
 
+
+const theoremProof=provePolynomial({type:"mul",left:{type:"var",name:"x"},right:{type:"add",left:{type:"var",name:"y"},right:{type:"var",name:"z"}}},{type:"add",left:{type:"mul",left:{type:"var",name:"x"},right:{type:"var",name:"y"}},right:{type:"mul",left:{type:"var",name:"x"},right:{type:"var",name:"z"}}});
+assert.equal(theoremProof.proved,true,"formal checker verifies distributivity");
+const falseProof=provePolynomial({type:"pow",base:{type:"add",left:{type:"var",name:"x"},right:{type:"var",name:"y"}},power:2},{type:"add",left:{type:"pow",base:{type:"var",name:"x"},power:2},right:{type:"pow",base:{type:"var",name:"y"},power:2}});
+assert.equal(falseProof.proved,false,"formal checker rejects an invalid identity");
+const theoremWorld=ensureMind(seedWorld());
+const theoremResearcher=theoremWorld.creatures[0];
+ensureTheoremWorld(theoremWorld).nextAttemptAt=0;
+theoremWorld.simTime=1000;
+theoremResearcher.scholar.knowledge["math-count"]={topic:"mathematics",mastery:3};
+theoremResearcher.scholar.theoremNextAt=0;
+const discoveredTheorem=theoremCycle(theoremWorld,theoremResearcher,0);
+assert.ok(discoveredTheorem&&discoveredTheorem.certificate.checkedMonomials>0,"independent theorem search produces a checked proof certificate");
+const theoremSave=JSON.parse(JSON.stringify(theoremWorld));
+assert.ok(ensureTheoremWorld(theoremSave).library.length===1,"verified theorems persist in the colony save");
 const researchWorld = ensureMind(seedWorld());
 const researcher = researchWorld.creatures[0];
 const colleague = researchWorld.creatures[1];
