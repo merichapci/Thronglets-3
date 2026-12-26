@@ -60,12 +60,18 @@ async function exercise(name, contextOptions) {
     let selected = false;
     for (let row = 1; row <= 7 && !selected; row++) {
       for (let col = 1; col <= 7 && !selected; col++) {
-        await canvas.click({
-          position: {
-            x: bounds.width * col / 8,
-            y: bounds.height * row / 8
-          }
-        });
+        const point = {
+          x: bounds.width * col / 8,
+          y: bounds.height * row / 8
+        };
+        // On small screens the toolbar and bottom bar overlay the canvas.
+        // Only tap points that are actually exposed to pointer events.
+        const exposed = await canvas.evaluate((element, p) => {
+          const rect = element.getBoundingClientRect();
+          return document.elementFromPoint(rect.left + p.x, rect.top + p.y) === element;
+        }, point);
+        if (!exposed) continue;
+        await canvas.click({ position: point });
         selected = await page.locator("#panel").isVisible();
       }
     }
