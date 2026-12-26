@@ -283,6 +283,18 @@ advanceCivilisationHistory(historySave,1800);
 assert.equal(restoredHistory.year,beforeFraction+1,"fractional historical time completes a year");
 
 
+const selfAwareWorld=ensureMind(seedWorld());
+const selfAware=selfAwareWorld.creatures[0];
+selfAware.intelligence=95;selfAware.curiosity=95;selfAware.hunger=10;selfAware.energy=90;
+selfAware.cognition.nextCycle=0;
+stepWorld(selfAwareWorld,0.1,null);
+assert.ok(selfAware.cognition.selfAwareness,"self-awareness model is initialised");
+assert.ok(selfAware.cognition.selfAwareness.level>0,"self-awareness develops a measurable level");
+assert.ok(selfAware.cognition.selfAwareness.perceivedNeeds.includes("I need food"),"Thronglets recognise their own bodily needs");
+assert.ok(selfAware.cognition.identity.selfConcept.includes(selfAware.name),"self-concept identifies the individual");
+const selfSave=JSON.parse(JSON.stringify(selfAwareWorld));ensureMind(selfSave);
+assert.ok(selfSave.creatures[0].cognition.selfAwareness,"self-awareness persists through save migration");
+
 const politicalWorld=ensureMind(seedWorld());
 const politicalState=ensurePoliticsWorld(politicalWorld);
 politicalWorld.creatures.forEach((c,i)=>{
