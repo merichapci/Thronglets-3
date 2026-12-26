@@ -26,42 +26,11 @@ export function ensureTechnologyWorld(w){
  t.effects ||= {};
  for(const k of ["installations","automationTicks","farmTimer","researchTimer","robotTimer"])if(!Number.isFinite(t[k]))t[k]=0;
 
- // Specialist robots are persistent simulated agents with their own jobs and movement.
- t.robotTimer+=dt;
- for(const robot of t.robots){
-  robot.taskTimer=Math.max(0,(robot.taskTimer||0)-dt);
-  if(robot.role==="gatherer"){
-   if(robot.task!=="collecting"||robot.taskTimer<=0){
-    const target=(w.foods||[]).filter(f=>!f.robotClaimed).sort((a,b)=>Math.hypot(a.x-robot.x,a.y-robot.y)-Math.hypot(b.x-robot.x,b.y-robot.y))[0];
-    if(target){robot.targetFoodId=target.id;target.robotClaimed=robot.id;robot.tx=target.x;robot.ty=target.y;robot.task="collecting";robot.taskTimer=5;}
-    else {robot.tx=8+Math.random()*8;robot.ty=8+Math.random()*8;robot.task="patrolling";robot.taskTimer=4;}
-   }
-   if(robot.task==="collecting"&&Math.hypot(robot.x-robot.tx,robot.y-robot.ty)<0.35){
-    const index=(w.foods||[]).findIndex(f=>f.id===robot.targetFoodId);
-    if(index>=0){w.foods.splice(index,1);t.resources.foodCollected++;t.resources.materials+=1;robot.cycles++;}
-    robot.task="returning";robot.tx=12;robot.ty=10;robot.taskTimer=4;
-   }
-  } else if(robot.role==="cleaner"){
-   const mark=(w.splats||[]).slice().sort((a,b)=>Math.hypot(a.x-robot.x,a.y-robot.y)-Math.hypot(b.x-robot.x,b.y-robot.y))[0];
-   if(mark){robot.tx=mark.x;robot.ty=mark.y;robot.task="cleaning";if(Math.hypot(robot.x-mark.x,robot.y-mark.y)<0.6){mark.age=(mark.age||0)+dt*3;robot.work+=dt;if(mark.age>=12){t.resources.cleanups++;robot.cycles++;}}}
-   else {robot.tx=10+Math.random()*5;robot.ty=9+Math.random()*5;robot.task="patrolling";}
-  } else if(robot.role==="researcher"){
-   robot.task="researching";robot.work+=dt;
-   robot.tx=15+Math.sin((w.simTime||0)*0.12)*2;robot.ty=8+Math.cos((w.simTime||0)*0.12)*2;
-   if(robot.work>=20){robot.work-=20;t.resources.research++;robot.cycles++;for(const c of (w.creatures||[])){if(c.scholar&&Number.isFinite(c.scholar.nextStudyAt))c.scholar.nextStudyAt=Math.max(w.simTime||0,c.scholar.nextStudyAt-2);}}
-  } else if(robot.role==="builder"){
-   robot.task="constructing";robot.work+=dt;robot.tx=13+Math.sin((w.simTime||0)*0.08)*1.5;robot.ty=7+Math.cos((w.simTime||0)*0.08)*1.5;
-   if(robot.work>=45){robot.work-=45;if(t.resources.materials>=2){t.resources.materials-=2;t.resources.builds++;robot.cycles++;t.structures.push({id:"robot-built-"+t.resources.builds,kind:"robot-built",x:8+Math.random()*8,y:7+Math.random()*8});}}
-  }
-  const dx=robot.tx-robot.x,dy=robot.ty-robot.y,d=Math.hypot(dx,dy);
-  if(d>0.05){const move=Math.min(d,dt*0.8);robot.x+=dx/d*move;robot.y+=dy/d*move;}
-  robot.x=Math.max(1,Math.min(21,robot.x));robot.y=Math.max(1,Math.min(21,robot.y));
- }
- if(t.robots.length)t.automationTicks+=dt*0.02;
  return t;
 }
 export function technologyCycle(w,dt){
  const t=ensureTechnologyWorld(w), library=w.inventions?.library||[];
+ w.log ||= [];
  for(const invention of library){
   const id=invention.id, blueprint=BLUEPRINTS[id];
   if(!blueprint||t.installed.includes(id))continue;
@@ -103,5 +72,37 @@ export function technologyCycle(w,dt){
    }
   }
  }
+ // Specialist robots are persistent simulated agents with their own jobs and movement.
+ t.robotTimer+=dt;
+ for(const robot of t.robots){
+  robot.taskTimer=Math.max(0,(robot.taskTimer||0)-dt);
+  if(robot.role==="gatherer"){
+   if(robot.task!=="collecting"||robot.taskTimer<=0){
+    const target=(w.foods||[]).filter(f=>!f.robotClaimed).sort((a,b)=>Math.hypot(a.x-robot.x,a.y-robot.y)-Math.hypot(b.x-robot.x,b.y-robot.y))[0];
+    if(target){robot.targetFoodId=target.id;target.robotClaimed=robot.id;robot.tx=target.x;robot.ty=target.y;robot.task="collecting";robot.taskTimer=5;}
+    else {robot.tx=8+Math.random()*8;robot.ty=8+Math.random()*8;robot.task="patrolling";robot.taskTimer=4;}
+   }
+   if(robot.task==="collecting"&&Math.hypot(robot.x-robot.tx,robot.y-robot.ty)<0.35){
+    const index=(w.foods||[]).findIndex(f=>f.id===robot.targetFoodId);
+    if(index>=0){w.foods.splice(index,1);t.resources.foodCollected++;t.resources.materials+=1;robot.cycles++;}
+    robot.task="returning";robot.tx=12;robot.ty=10;robot.taskTimer=4;
+   }
+  } else if(robot.role==="cleaner"){
+   const mark=(w.splats||[]).slice().sort((a,b)=>Math.hypot(a.x-robot.x,a.y-robot.y)-Math.hypot(b.x-robot.x,b.y-robot.y))[0];
+   if(mark){robot.tx=mark.x;robot.ty=mark.y;robot.task="cleaning";if(Math.hypot(robot.x-mark.x,robot.y-mark.y)<0.6){mark.age=(mark.age||0)+dt*3;robot.work+=dt;if(mark.age>=12){t.resources.cleanups++;robot.cycles++;}}}
+   else {robot.tx=10+Math.random()*5;robot.ty=9+Math.random()*5;robot.task="patrolling";}
+  } else if(robot.role==="researcher"){
+   robot.task="researching";robot.work+=dt;
+   robot.tx=15+Math.sin((w.simTime||0)*0.12)*2;robot.ty=8+Math.cos((w.simTime||0)*0.12)*2;
+   if(robot.work>=20){robot.work-=20;t.resources.research++;robot.cycles++;for(const c of (w.creatures||[])){if(c.scholar&&Number.isFinite(c.scholar.nextStudyAt))c.scholar.nextStudyAt=Math.max(w.simTime||0,c.scholar.nextStudyAt-2);}}
+  } else if(robot.role==="builder"){
+   robot.task="constructing";robot.work+=dt;robot.tx=13+Math.sin((w.simTime||0)*0.08)*1.5;robot.ty=7+Math.cos((w.simTime||0)*0.08)*1.5;
+   if(robot.work>=45){robot.work-=45;if(t.resources.materials>=2){t.resources.materials-=2;t.resources.builds++;robot.cycles++;t.structures.push({id:"robot-built-"+t.resources.builds,kind:"robot-built",x:8+Math.random()*8,y:7+Math.random()*8});}}
+  }
+  const dx=robot.tx-robot.x,dy=robot.ty-robot.y,d=Math.hypot(dx,dy);
+  if(d>0.05){const move=Math.min(d,dt*0.8);robot.x+=dx/d*move;robot.y+=dy/d*move;}
+  robot.x=Math.max(1,Math.min(21,robot.x));robot.y=Math.max(1,Math.min(21,robot.y));
+ }
+ if(t.robots.length)t.automationTicks+=dt*0.02;
  return t;
 }
