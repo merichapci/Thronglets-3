@@ -49,7 +49,7 @@ function challengeFor(c){
  const index=(c.workshop.projectsCreated||0)%3,count=3+((c.id+(c.workshop.projectsCreated||0))%4);
  if(index===0)return{title:"Counting loop",goal:"Count from 1 to "+count+" using a loop.",expected:String(count),bug:count-1,code:["SET total 0","REPEAT "+(count-1),"ADD total 1","END","PRINT total"].join("\n")};
  if(index===1)return{title:"Repeated addition",goal:"Add 2 to a running total "+count+" times.",expected:String(count*2),bug:count-1,code:["SET total 0","REPEAT "+(count-1),"ADD total 2","END","PRINT total"].join("\n")};
- return{title:"Conditional decision",goal:"Print 1 when the value is greater than 3.",expected:"1",bug:2,code:["SET score 4","IF score GT 2","PRINT 1","ENDIF"].join("\n")};
+ return{title:"Conditional decision",goal:"Print 1 when the value is greater than 3.",expected:"0",bug:2,code:["SET score 3","PRINT 0","IF score GT 2","PRINT 1","ENDIF"].join("\n")};
 }
 function repairCode(challenge){
  if(challenge.title==="Conditional decision")return challenge.code.replace("IF score GT 2","IF score GT 3");
