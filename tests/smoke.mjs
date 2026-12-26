@@ -69,6 +69,11 @@ assert.ok(Array.isArray(partial.science.projects[0].contributors), "legacy resea
 assert.ok(Array.isArray(partial.science.projects[0].findings), "legacy research project gets findings list");
 assert.ok(Array.isArray(migrated.cognition.autobiography.chapters), "partial autobiography is migrated");
 assert.ok(migrated.cognition.worldModel.cells && migrated.cognition.worldModel.knownPeople, "partial world model is migrated");
+delete partial.foods; delete partial.eggs; delete partial.placed; delete partial.nextId; delete partial.simTime;
+delete migrated.feelings; delete migrated.memory; delete migrated.words; delete migrated.friends;
+ensureMind(partial);
+assert.ok(Array.isArray(partial.foods) && Array.isArray(partial.eggs) && Array.isArray(partial.placed), "missing world collections are restored");
+assert.ok(Number.isFinite(migrated.feelings.joy) && Array.isArray(migrated.memory.food), "missing creature state is restored");
 cognitiveOutcome(migrated, partial, "forage", 0.7);
 studyCycle(partial, migrated, 1);
 
