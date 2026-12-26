@@ -16,7 +16,8 @@ export const INVENTIONS = [
  {id:"field-robot",name:"Autonomous field worker",field:"robotics",era:5,needs:12,parts:["mobility chassis","vision sensors","task controller","battery"],benefit:"specialised gathering and field work"},
  {id:"cleaner-bot",name:"Colony sanitation robot",field:"robotics",era:5,needs:13,parts:["sensors","gripper","safe navigation","cleaning tools"],benefit:"autonomous cleanup and sanitation"},
  {id:"research-drone",name:"Research assistant drone",field:"robotics",era:6,needs:15,parts:["flight controller","scientific sensors","onboard computer","energy storage"],benefit:"automated research support"},
- {id:"builder-bot",name:"Construction robot",field:"robotics",era:6,needs:16,parts:["precision arms","spatial mapping","materials feeder","safety controller"],benefit:"automated construction support"}
+ {id:"builder-bot",name:"Construction robot",field:"robotics",era:6,needs:16,parts:["precision arms","spatial mapping","materials feeder","safety controller"],benefit:"automated construction support"},
+ {id:"advanced-battery",name:"Advanced energy-storage cell",field:"energy",era:6,needs:18,parts:["stable electrode materials","engineered electrolyte","thermal safety system","charge controller"],benefit:"more efficient and reliable stored energy",requiresConnection:"Chemistry and engineering energy storage"}
 ];
 const TOPIC_FIELDS = {
  "engineering":"mechanics","physics":"mechanics","materials science":"materials",
@@ -25,7 +26,7 @@ const TOPIC_FIELDS = {
  "artificial intelligence":"robotics","machine learning":"computing",
  "astronomy":"space","astrophysics":"space","cosmology":"space",
  "networks":"communication","web engineering":"communication",
- "energy":"energy","chemistry":"materials"
+ "energy":"energy","chemistry":"materials","medicine":"biology","human biology":"biology","ancient civilisations":"history","geography":"space","climate science":"energy","economics":"communication","ethics":"communication","philosophy":"computing","political systems":"communication"
 };
 export function ensureInventionWorld(w){
  w.inventions ||= {projects:[],library:[],started:0,completed:0,prototypes:0,tests:0,failedTests:0,technologyLevel:0};
@@ -47,7 +48,7 @@ function knowledgeProfile(w){
   }
  }
  const fields=new Set(Object.entries(counts).filter(([,n])=>n>=1).map(([topic])=>TOPIC_FIELDS[topic]).filter(Boolean));
- return {count:mastered.size,fields,counts};
+ const connections=new Set((w.science?.interdisciplinary||[]).map(x=>x.id));\n return {count:mastered.size,fields,counts,connections};
 }
 export function inventionCycle(w,c){
  const s=ensureInventionWorld(w),inv=ensureInventor(c),now=w.simTime||0;
@@ -56,7 +57,7 @@ export function inventionCycle(w,c){
  const profile=knowledgeProfile(w);
  const owned=new Set(s.library.map(x=>x.id));
  const available=INVENTIONS.filter(x=>!owned.has(x.id)&&x.needs<=Math.max(1,Math.floor(profile.count/2)+1)&&
-  (x.era===1||profile.fields.has(x.field)||profile.fields.has("computing")&&x.era>=3));
+  (x.era===1||profile.fields.has(x.field)||profile.fields.has("computing")&&x.era>=3)&&(!x.requiresConnection||profile.connections.has(x.requiresConnection)));
  if(!available.length)return null;
  available.sort((a,b)=>(a.needs-b.needs)||a.id.localeCompare(b.id));
  const recipe=available[Math.min(available.length-1,(inv.projectsStarted+c.id)%Math.min(3,available.length))];
