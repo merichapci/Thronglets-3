@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
 import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer } from "../js/science.js";
+import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 
 function checkWorld(world) {
   assert.ok(world && Array.isArray(world.creatures), "world has a creature list");
@@ -105,5 +106,23 @@ assert.ok(Array.isArray(partial.foods) && Array.isArray(partial.eggs) && Array.i
 assert.ok(Number.isFinite(migrated.feelings.joy) && Array.isArray(migrated.memory.food), "missing creature state is restored");
 cognitiveOutcome(migrated, partial, "forage", 0.7);
 studyCycle(partial, migrated, 1);
+
+
+// Safe toy-language interpreter and autonomous debugging loop.
+const safeRun=runToyProgram("SET total 0\\nREPEAT 4\\nADD total 2\\nEND\\nPRINT total");
+assert.equal(safeRun.ok,true,"safe toy-language program executes");
+assert.deepEqual(safeRun.output,["8"],"loop and arithmetic produce expected output");
+assert.equal(runToyProgram("PRINT window").ok,false,"unknown instructions cannot access browser globals");
+assert.equal(runToyProgram("SET x 1\\nREPEAT 999\\nADD x 1\\nEND").ok,false,"loop bounds are enforced");
+assert.equal(runToyProgram("SET x 1\\nREPEAT 2\\nADD x 1").ok,false,"unclosed blocks are rejected");
+const codingWorld=ensureMind(seedWorld());
+const coder=codingWorld.creatures[0];
+const firstProgram=workshopCycle(codingWorld,coder,1);
+assert.ok(firstProgram&&firstProgram.versions.length===2,"a Thronglet tests a draft and creates an improved revision");
+assert.equal(firstProgram.status,"improved and passing","the workshop fixes a bug and passes its test");
+assert.ok(firstProgram.tests.some(t=>!t.passed)&&firstProgram.tests.some(t=>t.passed),"debugging history keeps failing and passing tests");
+assert.ok(coder.workshop.bugsFixed>0&&codingWorld.workshop.bugsFound>0,"individual and colony progress is recorded");
+const codingSave=JSON.parse(JSON.stringify(codingWorld));ensureMind(codingSave);
+assert.ok(ensureWorkshopWorld(codingSave).projects.length>0,"coding projects survive save migration");
 
 console.log("Thronglets smoke tests passed: live simulations, save/load migration, legacy migration, language, comparisons, causal learning and collaborative research.");
