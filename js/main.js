@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=15";
+} from "./world.js?v=17";
 import { drawWorld, project, unproject } from "./render.js?v=8";
 import { portraitSVG } from "./sprite.js?v=5";
 
@@ -333,6 +333,15 @@ function refreshPanel(force) {
       <br><strong>What I remember:</strong> ${esc(c.caretakerBond?.lastReaction || "I am still getting to know the caretaker.")}
       ${c.caretakerExpectation ? `<br><strong>I have learned:</strong> ${esc(c.caretakerExpectation)}` : ""}</p>
       <p><strong>Why I chose this:</strong> ${esc(c.plan?.reason || "I am weighing my options.")}</p></div>
+    <div><h3>Inner world & autobiography</h3>
+      <p><strong>Who I think I am:</strong> ${esc(c.cognition?.identity?.selfConcept || "I am still learning about myself.")}<br>
+      <strong>Life theme:</strong> ${esc(c.cognition?.identity?.lifeTheme || "discovering who I can become")}<br>
+      <strong>Personal values:</strong> ${esc((c.cognition?.identity?.values || []).join(" · "))}</p>
+      <p><strong>Current inner thought:</strong> ${esc(c.cognition?.innerThought || c.thoughtText || "I wonder…")}<br>
+      <strong>Confidence:</strong> ${Math.round((c.cognition?.confidence || 0.5)*100)}% · <strong>Decision review:</strong> ${esc(c.cognition?.lastDecisionReview || "I am still considering my choices.")}</p>
+      <p><strong>Beliefs forming:</strong> ${Object.values(c.cognition?.beliefs || {}).slice(0,4).map(b=>esc(b.statement)+" ("+Math.round((b.confidence||0)*100)+"%)").join(" · ") || "I am still gathering evidence."}</p>
+      <p><strong>Life memories:</strong> ${(c.cognition?.episodes || []).slice(-4).reverse().map(e=>esc(e.detail)).join(" · ") || "My story is just beginning."}</p>
+      <p><strong>Personal ambitions:</strong> ${(c.cognition?.goals || []).map(g=>esc(g.text)).join(" · ") || "I am deciding what matters to me."}</p></div>
     ${c.plan ? `<div><h3>My current plan</h3>
       <p><strong>Goal:</strong> ${esc(c.plan.goal || c.goal || "Deciding")}
       <br><strong>Step ${Math.min((c.plan.stepIndex || 0) + 1, (c.plan.steps || []).length)} of ${(c.plan.steps || []).length}:</strong>
