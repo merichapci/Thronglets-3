@@ -99,7 +99,15 @@ export function drawThrongletSprite(ctx, sx, sy, px, opts) {
       if (ch !== runChar) { flush(x); runStart = x; runChar = ch; }
     }
   }
-  if (opts.blink) {
+  if (opts.lookUp) {
+    // A tiny upward eye shift makes the whole colony visibly look toward the caretaker.
+    ctx.fillStyle = "#e4b542";
+    ctx.fillRect(x0 + 12 * px, y0 + 17 * px, 4 * px + 0.6, 3 * px);
+    ctx.fillRect(x0 + 19 * px, y0 + 17 * px, 4 * px + 0.6, 3 * px);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(x0 + 13.5 * px, y0 + 15 * px, 2 * px, 2 * px);
+    ctx.fillRect(x0 + 20.5 * px, y0 + 15 * px, 2 * px, 2 * px);
+  } else if (opts.blink) {
     ctx.fillStyle = "#e4b542";
     ctx.fillRect(x0 + 12 * px, y0 + 14 * px, 4 * px + 0.6, 6 * px + 0.6);
     ctx.fillStyle = "#f4d364";
