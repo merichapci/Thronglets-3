@@ -9,7 +9,7 @@ import { LESSONS } from "./science.js?v=12";
 import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "./history.js?v=1";
 import { drawWorld, project, unproject } from "./render.js?v=17";
 import { portraitSVG } from "./sprite.js?v=5";
-import { getPoliticalSummary } from "./politics.js?v=1";
+import { getPoliticalSummary } from "./politics.js?v=2";
 
 const SAVE_KEY = "thronglets-3-world-v1";
 const MAX_OFFLINE_SIMULATION_STEPS = 120;
