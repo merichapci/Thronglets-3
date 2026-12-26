@@ -4,7 +4,7 @@ import {
   COLS, ROWS, BORDER_TREES, BORDER_ROCKS, seedWorld, stepWorld, isRiver, clamp, rand, moodOf,
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
-} from "./world.js?v=40";
+} from "./world.js?v=41";
 import { LESSONS } from "./science.js?v=12";
 import { ensureCivilisationHistory, advanceCivilisationHistory, getCivilisationHistory } from "./history.js?v=1";
 import { drawWorld, project, unproject } from "./render.js?v=19";
