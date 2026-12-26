@@ -53,6 +53,7 @@ export function makeCreature(id, x, y, baby, generation, tint) {
   return {
     id, name: makeName(), x, y, tx: x, ty: y,
     age: baby ? 0 : rand(120, 900),
+    lifespan: rand(7200, 14400), // individual natural lifespan: 2–4 hours of simulated life
     hunger: rand(55, 95), energy: rand(55, 95), social: rand(45, 90),
     trait: TRAITS[Math.floor(Math.random() * TRAITS.length)],
     tint: tint !== undefined ? tint : Math.floor(Math.random() * 6),
@@ -357,6 +358,19 @@ export function stepWorld(w, dt, particles) {
     }
   }
 
+  // Natural old age: each Thronglet has an individual 2–4 hour lifespan.
+  // Remove elders after the movement loop so array iteration stays stable.
+  const elders = w.creatures.filter(c => c.age >= c.lifespan);
+  if (elders.length) {
+    const elderIds = new Set(elders.map(c => c.id));
+    w.creatures = w.creatures.filter(c => !elderIds.has(c.id));
+    for (const elder of elders) {
+      w.deaths = (w.deaths || 0) + 1;
+      w.splats.push({ x: elder.x, y: elder.y, id: elder.id, name: elder.name, age: 0, cleanupLogged: false, cause: "old age" });
+      colonyLog(w, `🕯️ ${elder.name} passed away peacefully at ${Math.floor(elder.age / 60)} minutes old.`);
+    }
+  }
+
   // Reproduction adapts to carrying pressure. There is no hard population cap:
   // families naturally have fewer eggs when food and nearby space are stretched.
   const colonySize = w.creatures.length + w.eggs.length;
@@ -620,6 +634,7 @@ export function ensureMind(w) {
     c.parents ||= [];
     c.journal ||= [];
     c.name ||= "Little One";
+    if (!Number.isFinite(c.lifespan) || c.lifespan < 7200) c.lifespan = rand(7200, 14400);
     const mind=ensureCognition(c);
     mind.worldModel.transitions ||= [];
     mind.autobiography.chapters ||= []; mind.autobiography.themes ||= {};
