@@ -5,7 +5,7 @@ import {
   ensureMind, playerKindness, teachWord, speak, think, colonyLog, crushAt, recordCaretakerVisit,
   dominantFeeling, MEANINGS,
 } from "./world.js?v=35";
-import { LESSONS } from "./science.js?v=9";
+import { LESSONS } from "./science.js?v=10";
 import { drawWorld, project, unproject } from "./render.js?v=15";
 import { portraitSVG } from "./sprite.js?v=5";
 
@@ -401,6 +401,9 @@ function refreshLog() {
    $("language").innerHTML += (technology.robots || []).map(r => "<div class=\"workshop-project\"><strong>🤖 " + esc(r.name) + "</strong><br>" + esc(r.role) + " · " + esc(r.task || "waiting") + " · " + (r.cycles || 0) + " jobs completed</div>").join("") || "<p>Robotic workers unlock as the colony invents robotics technology.</p>";
    $("language").innerHTML += "<p><strong>Robot resources:</strong> " + (technology.resources?.foodCollected || 0) + " food collected · " + (technology.resources?.cleanups || 0) + " cleanups · " + (technology.resources?.research || 0) + " research cycles · " + (technology.resources?.materials || 0) + " materials</p>";
   $("language").innerHTML += `<p><strong>Independent discovery:</strong> ${science.discoveryCount || 0} · open questions: ${(science.openQuestions || []).length} · investigations: ${(science.experiments || []).length}</p><p><strong>Knowledge shared:</strong> ${science.teachingCount || 0} teaching exchanges · connected concepts: ${Object.keys(science.knowledgeGraph || {}).length}</p>`;
+  const theoremLab=world.theorems||{attempts:0,proved:0,rejected:0,library:[]};
+  $("language").innerHTML += `<h3>📐 Independent theorem laboratory</h3><p><strong>${theoremLab.proved||0} verified theorem instances</strong> · ${theoremLab.attempts||0} conjectures checked · ${theoremLab.rejected||0} rejected</p>`;
+  $("language").innerHTML += (theoremLab.library||[]).slice(-5).reverse().map(t=>`<div class="workshop-project"><strong>${esc(t.title)}</strong><br>${esc(t.statement)}<br><small>Formally verified by ${esc(t.provedBy)} · ${esc(t.method)}</small></div>`).join("") || "<p>The mathematics researchers are preparing their first conjectures.</p>";
   $("language").innerHTML += `<p><strong>Colony science library:</strong> ${Object.keys(science.library || {}).length} topics · ${science.researchCount || 0} study sessions · ${science.sharedLessons || 0} lessons shared</p><p><strong>Religious literacy:</strong> ${Object.values(science.library || {}).filter(item=>item.topic === "religion and worldviews").length} topics explored across history, sacred texts, traditions, practices and source evaluation</p><p><strong>Collaborative research:</strong> ${(science.projects || []).length} projects · ${(science.projects || []).filter(p=>p.status === "finding recorded").length} findings recorded</p><p><strong>Recent discoveries:</strong> ${(science.discoveries || []).slice(-5).reverse().map(d=>esc(d.title)+" ("+esc(d.topic)+")").join(" · ") || "The first discoveries are waiting."}</p>`;
   $("log-list").innerHTML = (world.log || [])
     .map((e) => `<li>${esc(e.text)}</li>`).join("")
