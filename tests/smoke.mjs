@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { seedWorld, stepWorld, ensureMind } from "../js/world.js";
 import { cognitiveCompareOptions, cognitiveOutcome, cognitiveUnderstandLanguage, ensureCognition } from "../js/cognition.js";
-import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial } from "../js/science.js";
+import { studyCycle, LESSONS, discoveryCycle, ensureDiscoverySystems, teachPeer, ensureTheoremWorld, theoremCycle, provePolynomial, theoremCycle } from "../js/science.js";
 import { runToyProgram, workshopCycle, ensureWorkshopWorld } from "../js/workshop.js";
 import { INVENTIONS, ensureInventionWorld, ensureInventor, inventionCycle } from "../js/inventions.js";
 import { ensureTechnologyWorld, technologyCycle } from "../js/technology.js";
@@ -51,8 +51,19 @@ theoremResearcher.scholar.knowledge["math-count"]={topic:"mathematics",mastery:3
 theoremResearcher.scholar.theoremNextAt=0;
 const discoveredTheorem=theoremCycle(theoremWorld,theoremResearcher,0);
 assert.ok(discoveredTheorem&&discoveredTheorem.certificate.checkedMonomials>0,"independent theorem search produces a checked proof certificate");
+
+const calculusExpr={type:"add",left:{type:"mul",left:{type:"num",value:3},right:{type:"pow",base:{type:"var",name:"x"},power:2}},right:{type:"mul",left:{type:"num",value:4},right:{type:"var",name:"x"}}};
+const calculusExpected={type:"add",left:{type:"mul",left:{type:"num",value:3},right:{type:"pow",base:{type:"var",name:"x"},power:2}},right:{type:"mul",left:{type:"num",value:4},right:{type:"var",name:"x"}}};
+assert.equal(provePolynomial(calculusExpr,calculusExpected).proved,true,"symbolic checker accepts a polynomial derivative result");
+const geometryProof=provePolynomial({type:"pow",base:{type:"add",left:{type:"var",name:"u"},right:{type:"mul",left:{type:"num",value:-1},right:{type:"var",name:"v"}}},power:2},{type:"pow",base:{type:"add",left:{type:"var",name:"v"},right:{type:"mul",left:{type:"num",value:-1},right:{type:"var",name:"u"}}},power:2});
+assert.equal(geometryProof.proved,true,"coordinate distance identity is verified algebraically");
+const oddProof=provePolynomial({type:"add",left:{type:"pow",base:{type:"add",left:{type:"var",name:"n"},right:{type:"num",value:1}},power:2},right:{type:"mul",left:{type:"num",value:-1},right:{type:"pow",base:{type:"var",name:"n"},power:2}}},{type:"add",left:{type:"mul",left:{type:"num",value:2},right:{type:"var",name:"n"}},right:{type:"num",value:1}});
+assert.equal(oddProof.proved,true,"number theory consecutive-square identity is verified");
+
 const theoremSave=JSON.parse(JSON.stringify(theoremWorld));
 assert.ok(ensureTheoremWorld(theoremSave).library.length===1,"verified theorems persist in the colony save");
+assert.ok(["algebra","geometry","calculus","number theory"].includes(discoveredTheorem.domain),"researcher selects a named theorem domain");
+assert.ok(Array.isArray(discoveredTheorem.lemmaKeys),"proof records its available lemma ancestry");
 const researchWorld = ensureMind(seedWorld());
 const researcher = researchWorld.creatures[0];
 const colleague = researchWorld.creatures[1];
