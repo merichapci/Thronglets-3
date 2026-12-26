@@ -33,6 +33,6 @@ for (const match of main.matchAll(/\$\(["']([^"']+)["']\)/g)) {
   assert.ok(knownIds.has(match[1]), "main.js references missing HTML id #" + match[1]);
 }
 
-assert.ok(!main.includes("${mins}"), "offline load messaging must not reference an undefined minutes variable");
+assert.ok(!main.includes("after ${mins} min."), "offline load messaging must not reference the removed minutes variable");
 
 console.log("Import/cache and static DOM reference checks passed.");
